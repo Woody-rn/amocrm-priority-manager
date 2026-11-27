@@ -12,16 +12,15 @@
     <header class="options-header">
         <div class="options-logo">
             <span data-icon="panel" data-icon-size="20"></span> AMO CRM Priority Manager
-            <span class="options-version" id="appVersion"></span>
+            <button type="button" class="options-version" id="appVersion" data-tab-trigger="history" title="Посмотреть историю версий"></button>
         </div>
         <nav class="options-tabs">
             <button class="options-tab options-tab--active" data-tab="analytics">Аналитика</button>
             <button class="options-tab" data-tab="settings">Настройки</button>
             <button class="options-tab" data-tab="features">Функционал</button>
-            <button class="options-tab" data-tab="integration">Интеграция с amoCRM</button>
-            <button class="options-tab" data-tab="history">История версий</button>
         </nav>
     </header>
+
 
     <main class="options-content">
         <!-- Аналитика -->
@@ -116,7 +115,9 @@
                             <div class="options-actions btn-mt-12">
                                 <button id="downloadDiagLogBtn" class="btn">Скачать лог</button>
                                 <button id="clearDiagLogBtn" class="btn btn-danger">Очистить лог</button>
+                                <button type="button" class="btn" data-tab-trigger="integration">Схема интеграции</button>
                             </div>
+
                         </div>
                         <div class="settings-column">
                             <h3>Резервное копирование</h3>
@@ -160,7 +161,13 @@
 
     <footer class="options-footer">
         <span>AMO CRM Priority Manager</span>
+        <div class="options-footer-links">
+            <button type="button" class="footer-link" data-tab-trigger="integration">Интеграция с amoCRM</button>
+            <span class="footer-sep">·</span>
+            <button type="button" class="footer-link" data-tab-trigger="history">История версий</button>
+        </div>
     </footer>
+
 </div>
 
 <script type="module" src="index.js"></script>

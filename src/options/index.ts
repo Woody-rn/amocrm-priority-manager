@@ -12,10 +12,10 @@ import type { ChangelogData, Client, ClientStatus, StatusConfig } from '../share
 import { renderFeatures } from './components/render-features';
 import { renderIntegration } from './components/render-integration';
 import { renderHistory } from './components/render-history';
+import { renderStatusProfile } from './components/render-status-profile';
 import { YandexDiskStorage } from '../shared/cloud/YandexDiskStorage';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { loadTableSettings, renderTable } from './components/render-table';
-import { renderStatusProfile } from './components/render-status-profile';
 import { STORAGE_KEYS } from '../shared/constants';
 import { getIcon, injectDataIcons } from '../shared/icons';
 
@@ -60,11 +60,29 @@ class OptionsApp {
         if (el) el.textContent = `v${version}`;
     }
 
+    private switchTab(tabName: string): void {
+        const targetPanel = document.getElementById(`tab-${tabName}`);
+        if (!targetPanel) return;
+
+        const tabs = document.querySelectorAll('.options-tab');
+        const panels = document.querySelectorAll('.options-panel');
+
+        tabs.forEach((t) => {
+            const isTarget = (t as HTMLElement).dataset.tab === tabName;
+            t.classList.toggle('options-tab--active', isTarget);
+        });
+
+        panels.forEach((panel) => {
+            (panel as HTMLElement).style.display = panel.id === `tab-${tabName}` ? 'block' : 'none';
+        });
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     private checkHash(): void {
         const hash = window.location.hash.replace('#', '');
         if (hash) {
-            const tab = document.querySelector(`[data-tab="${hash}"]`);
-            if (tab) (tab as HTMLElement).click();
+            this.switchTab(hash);
         }
     }
 
@@ -126,7 +144,6 @@ class OptionsApp {
         this.statusConfig = mergeStatusConfig(this.draftCustomColors);
 
         await this.renderProfileSettings(new Set(selectedStatuses));
-        await this.renderTableTab();
 
         const featuresContainer = document.getElementById('featuresContainer');
         if (featuresContainer) {
@@ -143,24 +160,17 @@ class OptionsApp {
     }
 
     private setupTabs(): void {
-        const tabs = document.querySelectorAll('.options-tab');
-        const panels = document.querySelectorAll('.options-panel');
-
-        tabs.forEach((tab) => {
+        document.querySelectorAll('.options-tab').forEach((tab) => {
             tab.addEventListener('click', () => {
                 const tabName = (tab as HTMLElement).dataset.tab;
-                if (!tabName) return;
+                if (tabName) this.switchTab(tabName);
+            });
+        });
 
-                tabs.forEach((t) => t.classList.remove('options-tab--active'));
-                tab.classList.add('options-tab--active');
-
-                panels.forEach((panel) => {
-                    if (panel.id === `tab-${tabName}`) {
-                        (panel as HTMLElement).style.display = 'block';
-                    } else {
-                        (panel as HTMLElement).style.display = 'none';
-                    }
-                });
+        document.querySelectorAll('[data-tab-trigger]').forEach((trigger) => {
+            trigger.addEventListener('click', () => {
+                const tabName = (trigger as HTMLElement).dataset.tabTrigger;
+                if (tabName) this.switchTab(tabName);
             });
         });
     }
@@ -175,15 +185,14 @@ class OptionsApp {
         const container = document.getElementById('statsChartContainer');
         if (!container) return;
 
-        const isDark = document.body.classList.contains('theme-dark');
-        const tickColor = isDark ? '#d4d4d8' : '#555555';
-        const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
-
         const profileRes = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
         const allowedStatuses =
             (profileRes[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];
 
         const clients = await this.storage.getAllClients();
+        const isDark = document.body.classList.contains('theme-dark');
+        const tickColor = isDark ? '#d4d4d8' : '#555555';
+        const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
 
         if (clients.length === 0) {
             container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 100px;">Нет данных для отображения</p>`;
@@ -229,7 +238,7 @@ class OptionsApp {
 
             labels = sortedFunnels.map(([name]) => name);
             data = sortedFunnels.map(([, count]) => count);
-            colors = sortedFunnels.map(() => '#2196f3');
+            colors = sortedFunnels.map(() => (isDark ? '#64b5f6' : '#2196f3'));
         }
 
         if (data.length === 0) {
@@ -268,7 +277,7 @@ class OptionsApp {
                         }
                     },
                     y: {
-                        grid: { color: gridColor },
+                        grid: { display: false },
                         ticks: {
                             color: tickColor,
                             autoSkip: false
@@ -284,14 +293,13 @@ class OptionsApp {
         if (featuresContainer) {
             renderFeatures(featuresContainer, this.statusConfig);
         }
-
         const historyContainer = document.getElementById('historyContainer');
         if (historyContainer) {
             void this.loadChangelog().then((changelog) => {
                 if (changelog) {
                     renderHistory(historyContainer, changelog);
                 } else {
-                    historyContainer.innerHTML = '<p>Не удалось загрузить историю версий.</p>';
+                    historyContainer.innerHTML = 'Не удалось загрузить историю версий.';
                 }
             });
         }
@@ -327,7 +335,6 @@ class OptionsApp {
         });
 
         this.diag.setEnabled(diagCheckbox.checked);
-
         await applyTheme();
         await this.renderChart();
         await this.renderTableTab();
@@ -335,7 +342,6 @@ class OptionsApp {
     }
 
     // ====CLOUD SYNC (YANDEX.DISK)============================
-
     private async setupCloud(): Promise<void> {
         const connectBtn = document.getElementById('cloudConnectBtn') as HTMLButtonElement;
         const uploadBtn = document.getElementById('cloudUploadBtn') as HTMLButtonElement;
@@ -343,34 +349,27 @@ class OptionsApp {
         const disconnectBtn = document.getElementById('cloudDisconnectBtn') as HTMLButtonElement;
         const statusEl = document.getElementById('cloudStatus');
         const backupsEl = document.getElementById('cloudBackups');
-
         if (!connectBtn || !uploadBtn || !statusEl || !backupsEl) return;
 
         const renderBackups = async () => {
             try {
                 backupsEl.innerHTML = `<div class="cloud-loading">${getIcon('loading', 14)} Загрузка списка...</div>`;
-
                 const files = await this.cloudStorage.listBackups();
-
                 if (files.length === 0) {
                     backupsEl.innerHTML =
-                        '<div class="cloud-empty">Бэкапов пока нет. Нажмите «Сохранить в облако», чтобы создать первый.</div>';
+                        'Бэкапов пока нет. Нажмите «Сохранить в облако», чтобы создать первый.';
                     return;
                 }
-
                 backupsEl.innerHTML = files
                     .map(
-                        (f) => `
-                    <div class="cloud-backup-item">
-                        <span class="cloud-backup-name">${f.name}</span>
-                        <span class="cloud-backup-date">${new Date(f.modified).toLocaleString('ru-RU')}</span>
-                        <button data-path="${f.path}" class="btn-small restore-btn">${getIcon('download', 13)} Восстановить</button>
-                        <button data-path="${f.path}" class="btn-small delete-btn" title="Удалить бэкап">${getIcon('trash', 13)}</button>
-                    </div>
-                `
+                        (f) => `<div class="cloud-backup-item">
+                            <span class="cloud-backup-name">${f.name}</span>
+                            <span class="cloud-backup-date">${new Date(f.modified).toLocaleString('ru-RU')}</span>
+                            <button data-path="${f.path}" class="btn-small restore-btn">${getIcon('download', 13)} Восстановить</button>
+                            <button data-path="${f.path}" class="btn-small delete-btn" title="Удалить бэкап">${getIcon('trash', 13)}</button>
+                        </div>`
                     )
                     .join('');
-
                 backupsEl.querySelectorAll('.restore-btn').forEach((btn) => {
                     btn.addEventListener('click', async (e) => {
                         const target = (e.target as HTMLElement).closest('button');
@@ -378,7 +377,6 @@ class OptionsApp {
                         if (path) await this.restoreBackup(path);
                     });
                 });
-
                 backupsEl.querySelectorAll('.delete-btn').forEach((btn) => {
                     btn.addEventListener('click', async (e) => {
                         const target = (e.target as HTMLElement).closest('button');
@@ -401,12 +399,10 @@ class OptionsApp {
 
         const updateUI = async () => {
             const connected = await this.cloudStorage.isConnected();
-
             if (connected) {
                 statusEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('checkCircle', 15)} Подключено</span>`;
                 statusEl.style.color = 'var(--success-color, #4caf50)';
                 uploadBtn.disabled = false;
-
                 connectBtn.classList.add('is-hidden');
                 if (openCloudBtn) openCloudBtn.classList.remove('is-hidden');
                 if (disconnectBtn) disconnectBtn.classList.remove('is-hidden');
@@ -414,16 +410,13 @@ class OptionsApp {
                 statusEl.textContent = '⚪ Не подключено';
                 statusEl.style.color = 'var(--text-muted, #666)';
                 uploadBtn.disabled = true;
-
                 connectBtn.classList.remove('is-hidden');
                 if (openCloudBtn) openCloudBtn.classList.add('is-hidden');
                 if (disconnectBtn) disconnectBtn.classList.add('is-hidden');
-
                 backupsEl.innerHTML =
-                    '<div class="cloud-empty">Подключитесь к Яндекс.Диску, чтобы увидеть бэкапы.</div>';
+                    'Подключитесь к Яндекс.Диску, чтобы увидеть бэкапы.';
                 return;
             }
-
             await renderBackups();
         };
 
@@ -475,11 +468,9 @@ class OptionsApp {
 
     private async restoreBackup(path: string): Promise<void> {
         if (!confirm('Восстановить базу из этого бэкапа? Текущие данные будут перезаписаны!')) return;
-
         try {
             const data = await this.cloudStorage.download(path);
             if (!data) throw new Error('Пустой файл');
-
             const imported = JSON.parse(data);
             await this.storage.saveAllClients(imported);
             await this.renderChart();
@@ -491,7 +482,6 @@ class OptionsApp {
     }
 
     // ====ACTIONS (Экспорт/Импорт/Очистка)====================
-
     private async handleExport(): Promise<void> {
         const clients = await this.storage.getAllClients();
         if (clients.length === 0) {
@@ -512,16 +502,13 @@ class OptionsApp {
         const input = e.target as HTMLInputElement;
         const file = input.files?.[0];
         if (!file) return;
-
         try {
             const text = await file.text();
             const imported = JSON.parse(text) as Client[];
-
             if (!Array.isArray(imported)) {
                 alert('Неверный формат файла');
                 return;
             }
-
             await this.storage.saveAllClients(imported);
             await this.renderChart();
             alert(`Импортировано: ${imported.length} клиентов`);
@@ -554,12 +541,10 @@ class OptionsApp {
     private async handleClearAiData(): Promise<void> {
         const clients = await this.storage.getAllClients();
         const hasAiData = clients.some((c) => c.aiRecommendedStatus || c.aiScore || c.description);
-
         if (!hasAiData) {
             alert('В базе нет данных ИИ-анализа для очистки.');
             return;
         }
-
         if (
             !confirm(
                 'Сбросить весь ИИ-анализ (оценки, рекомендации, описания) у всех сделок?\n\nЭто действие нельзя отменить.'
@@ -567,21 +552,18 @@ class OptionsApp {
         ) {
             return;
         }
-
         const clearedCount = await this.storage.clearAiData();
         await this.renderChart();
         alert(`ИИ-данные очищены у ${clearedCount} сделок.`);
     }
 
     // ====DIAGNOSTICS==========================================
-
     private async downloadDiagLog(): Promise<void> {
         const log = await DiagnosticsService.getLog();
         if (log.length === 0) {
             alert('Лог пуст');
             return;
         }
-
         const text = log
             .map(
                 (entry) =>
@@ -589,7 +571,6 @@ class OptionsApp {
                     (entry.data ? `\n  DATA: ${JSON.stringify(entry.data, null, 2)}` : '')
             )
             .join('\n');
-
         const blob = new Blob([text], { type: 'text/plain' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -615,27 +596,22 @@ class OptionsApp {
         document.getElementById('resetAllColorsBtn')?.addEventListener('click', () => {
             void this.resetAllColors();
         });
-
         document.querySelector('[data-tab="analytics"]')?.addEventListener('click', () => {
             void this.renderChart();
         });
-
         document.querySelectorAll('.chart-btn').forEach((btn) => {
             btn.addEventListener('click', (e) => {
                 const type = (e.target as HTMLElement).dataset.chart as 'status' | 'funnel';
                 void this.renderChart(type);
             });
         });
-
         document.getElementById('exportBtn')?.addEventListener('click', () => void this.handleExport());
         document.getElementById('importBtn')?.addEventListener('click', () => {
             document.getElementById('importFile')?.click();
         });
         document.getElementById('importFile')?.addEventListener('change', (e) => void this.handleImport(e));
         document.getElementById('clearAllBtn')?.addEventListener('click', () => void this.handleClearAll());
-
         document.getElementById('clearAiDataBtn')?.addEventListener('click', () => void this.handleClearAiData());
-
         document.getElementById('downloadDiagLogBtn')?.addEventListener('click', () => {
             void this.downloadDiagLog();
         });
@@ -647,7 +623,6 @@ class OptionsApp {
     private async renderTableTab(): Promise<void> {
         const container = document.getElementById('tableContainer');
         if (!container) return;
-
         await loadTableSettings();
         renderTable(container, this.statusConfig);
     }
