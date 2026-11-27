@@ -5,6 +5,12 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsYCKFShiqqCWyDaIrBoqdEVqmfD7Rf8+fDCod5mtG31f+mxQPoBLZd1U8SManWtDboFQntkuoYqulxZ0V0xCCiCy9WNaw/gOAAipGMQwzr3EpG9viTG9pgTNgyge8HFSSqDvtDhFtJ8Jfex+378S7ZCoPmuuZ3dtFxofk+vMMxYgiAmCdjfyphQ49j8YGgt30kjpIcyy3j4PRpVzu7BX9XinQ7aGRb/Fmr38M+MmnjaK5mWsfs2929nwmda0IrpFJ4FNl2NOBQSCnevP9Zxf9u9iLt6UQR4DJ/KOpZCuw63NPO9XZ1Z1rlfsuxrfTABt17Do4VXay4qTRJ8QqlCaCwIDAQAB",
   "description": "Умная подсветка клиентов по приоритетам в amoCRM",
   "default_locale": "ru",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": [
     "storage",
     "activeTab",
@@ -18,7 +24,13 @@
   ],
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "AMO CRM Priority Manager"
+    "default_title": "AMO CRM Priority Manager",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
   },
   "options_page": "options/options.html",
   "background": {
@@ -26,15 +38,9 @@
   },
   "content_scripts": [
     {
-      "matches": [
-        "*://*.amocrm.ru/*"
-      ],
-      "js": [
-        "content/index.js"
-      ],
-      "css": [
-        "content/content.css"
-      ],
+      "matches": ["*://*.amocrm.ru/*"],
+      "js": ["content/index.js"],
+      "css": ["content/content.css"],
       "run_at": "document_end"
     }
   ],
@@ -48,9 +54,7 @@
         "shared/styles/common.css",
         "shared/styles/theme.css"
       ],
-      "matches": [
-        "*://*.amocrm.ru/*"
-      ]
+      "matches": ["*://*.amocrm.ru/*"]
     }
   ]
 }
