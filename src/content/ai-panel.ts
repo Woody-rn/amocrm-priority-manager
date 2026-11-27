@@ -2,6 +2,7 @@ import type { Client, ClientStatus } from '../shared/types';
 import { AiMockServer } from '../shared/ai/mock-server';
 import { StorageService } from '../shared/storage';
 import { STATUS_CONFIG } from '../shared/statuses';
+import { getIcon } from '../shared/icons';
 
 export class AiPanel {
     private aiServer = new AiMockServer();
@@ -22,7 +23,7 @@ export class AiPanel {
 
         const handle = document.createElement('div');
         handle.className = 'ai-handle';
-        handle.innerHTML = `🤖`;
+        handle.innerHTML = getIcon('ai', 18);
         handle.title = 'Открыть ИИ-Анализ';
 
         handle.addEventListener('click', () => {
@@ -57,8 +58,8 @@ export class AiPanel {
         this.panelElement.innerHTML = `
             <div class="ai-panel__resizer"></div>
             <div class="ai-panel__header">
-                <span>🤖 ИИ-Анализ</span>
-                <button class="ai-panel__close">✕</button>
+                <span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('ai', 18)} ИИ-Анализ</span>
+                <button class="ai-panel__close">${getIcon('close', 16)}</button>
             </div>
             <div class="ai-panel__content"></div>
         `;
@@ -90,7 +91,9 @@ export class AiPanel {
         content.innerHTML = `
             <div class="ai-panel__empty">
                 <p>Для этой сделки еще нет ИИ-анализа.</p>
-                <button class="btn btn-primary ai-request-btn">✨ Запросить ИИ-анализ</button>
+                <button class="btn btn-primary ai-request-btn" style="display:inline-flex;align-items:center;gap:6px;">
+                    ${getIcon('statusNew', 15)} Запросить ИИ-анализ
+                </button>
             </div>
         `;
 
@@ -106,8 +109,8 @@ export class AiPanel {
 
         // Показываем загрузку
         content.innerHTML = `
-            <div class="ai-panel__loading">
-                ⏳ ИИ изучает историю звонков и задачи...
+            <div class="ai-panel__loading" style="gap:6px;">
+                ${getIcon('loading', 16)} ИИ изучает историю звонков и задачи...
             </div>
         `;
 
@@ -145,16 +148,19 @@ export class AiPanel {
 
         const statusConfig = STATUS_CONFIG[client.aiRecommendedStatus];
         const date = client.aiLastAnalyzedAt ? new Date(client.aiLastAnalyzedAt).toLocaleString('ru-RU') : '';
+        const statusIconHtml = statusConfig ? getIcon(statusConfig.icon, 13) : '';
 
         content.innerHTML = `
             <div class="ai-result">
                 <div class="ai-result__score">Оценка: <b>${client.aiScore}</b> / 100</div>
                 <div class="ai-result__status">
-                    Рекомендация: <span class="ai-badge ${statusConfig?.className || ''}">${statusConfig?.icon || ''} ${statusConfig?.label || client.aiRecommendedStatus}</span>
+                    Рекомендация: <span class="ai-badge ${statusConfig?.className || ''}" style="display:inline-flex;align-items:center;gap:4px;">${statusIconHtml} ${statusConfig?.label || client.aiRecommendedStatus}</span>
                 </div>
                 <p class="ai-result__desc">${client.description}</p>
                 <div class="ai-result__date">Анализ от: ${date}</div>
-                <button class="btn btn-primary ai-apply-btn">✅ Применить рекомендуемый статус</button>
+                <button class="btn btn-primary ai-apply-btn" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
+                    ${getIcon('check', 15)} Применить рекомендуемый статус
+                </button>
             </div>
         `;
 

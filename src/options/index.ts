@@ -11,6 +11,7 @@ import { YandexDiskStorage } from '../shared/cloud/YandexDiskStorage';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { loadTableSettings, renderTable } from './components/render-table';
 import { STORAGE_KEYS } from '../shared/constants';
+import { getIcon, getStatusIconBox, injectDataIcons } from '../shared/icons';
 
 class OptionsApp {
     private storage = new StorageService();
@@ -22,6 +23,7 @@ class OptionsApp {
 
     async init(): Promise<void> {
         this.diag.log('Options init started');
+        injectDataIcons();
         await applyTheme();
         this.renderVersion();
         await this.loadSettings();
@@ -83,7 +85,6 @@ class OptionsApp {
         allStatuses.forEach(status => {
             const config = STATUS_CONFIG[status];
             const isForced = forcedStatuses.includes(status);
-
             const isChecked = isForced ? true : activeStatuses.includes(status);
 
             const label = document.createElement('label');
@@ -94,7 +95,8 @@ class OptionsApp {
 
             label.innerHTML = `
                 <input type="checkbox" value="${status}" ${isChecked ? 'checked' : ''} ${isForced ? 'disabled' : ''}>
-                <span>${config.icon} ${config.label}</span>
+                ${getStatusIconBox(config, { boxSize: 22, iconSize: 13 })}
+                <span>${config.label}</span>
             `;
             container.appendChild(label);
         });
@@ -184,7 +186,7 @@ class OptionsApp {
                 const count = clients.filter((c) => c.status === status).length;
                 if (count === 0) return;
                 const config = STATUS_CONFIG[status];
-                labels.push(`${config.icon} ${config.label}`);
+                labels.push(config.label);
                 data.push(count);
                 colors.push(config.color);
             });
@@ -311,7 +313,7 @@ class OptionsApp {
 
         const renderBackups = async () => {
             try {
-                backupsEl.innerHTML = '<div class="cloud-loading">⏳ Загрузка списка...</div>';
+                backupsEl.innerHTML = `<div class="cloud-loading">${getIcon('loading', 14)} Загрузка списка...</div>`;
 
                 const files = await this.cloudStorage.listBackups();
 
@@ -324,21 +326,23 @@ class OptionsApp {
                     <div class="cloud-backup-item">
                         <span class="cloud-backup-name">${f.name}</span>
                         <span class="cloud-backup-date">${new Date(f.modified).toLocaleString('ru-RU')}</span>
-                        <button data-path="${f.path}" class="btn-small restore-btn">📥 Восстановить</button>
-                        <button data-path="${f.path}" class="btn-small delete-btn" title="Удалить бэкап">🗑</button>
+                        <button data-path="${f.path}" class="btn-small restore-btn">${getIcon('download', 13)} Восстановить</button>
+                        <button data-path="${f.path}" class="btn-small delete-btn" title="Удалить бэкап">${getIcon('trash', 13)}</button>
                     </div>
                 `).join('');
 
                 backupsEl.querySelectorAll('.restore-btn').forEach(btn => {
                     btn.addEventListener('click', async (e) => {
-                        const path = (e.target as HTMLElement).dataset.path;
+                        const target = (e.target as HTMLElement).closest('button');
+                        const path = target?.dataset.path;
                         if (path) await this.restoreBackup(path);
                     });
                 });
 
                 backupsEl.querySelectorAll('.delete-btn').forEach(btn => {
                     btn.addEventListener('click', async (e) => {
-                        const path = (e.target as HTMLElement).dataset.path;
+                        const target = (e.target as HTMLElement).closest('button');
+                        const path = target?.dataset.path;
                         if (path && confirm('Удалить этот бэкап?')) {
                             try {
                                 await this.cloudStorage.delete(path);
@@ -351,7 +355,7 @@ class OptionsApp {
                 });
             } catch (e) {
                 this.diag.error('Cloud render backups failed', e);
-                backupsEl.innerHTML = '<div class="cloud-error">⚠️ Ошибка загрузки списка бэкапов. Проверьте подключение.</div>';
+                backupsEl.innerHTML = `<div class="cloud-error">${getIcon('warning', 14)} Ошибка загрузки списка бэкапов. Проверьте подключение.</div>`;
             }
         };
 
@@ -359,7 +363,7 @@ class OptionsApp {
             const connected = await this.cloudStorage.isConnected();
 
             if (connected) {
-                statusEl.textContent = '🟢 Подключено';
+                statusEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('checkCircle', 15)} Подключено</span>`;
                 statusEl.style.color = 'var(--success-color, #4caf50)';
                 uploadBtn.disabled = false;
 
@@ -384,14 +388,14 @@ class OptionsApp {
 
         connectBtn.addEventListener('click', async () => {
             try {
-                statusEl.textContent = '⏳ Подключение...';
+                statusEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('loading', 14)} Подключение...</span>`;
                 await this.cloudStorage.connect();
                 await updateUI();
             } catch (e) {
                 this.diag.error('Cloud connect failed', e);
-                statusEl.textContent = '🔴 Ошибка авторизации';
+                statusEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('warning', 14)} Ошибка авторизации</span>`;
                 statusEl.style.color = 'var(--danger-color, #f44336)';
-                backupsEl.innerHTML = '<div class="cloud-error">⚠️ Не удалось авторизоваться. Проверьте настройки приложения в Яндекс OAuth.</div>';
+                backupsEl.innerHTML = `<div class="cloud-error">${getIcon('warning', 14)} Не удалось авторизоваться. Проверьте настройки приложения в Яндекс OAuth.</div>`;
             }
         });
 
@@ -406,7 +410,7 @@ class OptionsApp {
         uploadBtn.addEventListener('click', async () => {
             try {
                 uploadBtn.disabled = true;
-                uploadBtn.textContent = '⏳ Сохранение...';
+                uploadBtn.innerHTML = `${getIcon('loading', 14)} Сохранение...`;
                 const clients = await this.storage.getAllClients();
                 const json = JSON.stringify(clients, null, 2);
                 const now = new Date();
@@ -421,7 +425,7 @@ class OptionsApp {
                 alert('Ошибка сохранения: ' + (e as Error).message);
             } finally {
                 uploadBtn.disabled = false;
-                uploadBtn.textContent = '💾 Сохранить в облако';
+                uploadBtn.innerHTML = `${getIcon('save', 14)} Сохранить в облако`;
             }
         });
 
@@ -575,7 +579,6 @@ class OptionsApp {
         document.getElementById('importFile')?.addEventListener('change', (e) => void this.handleImport(e));
         document.getElementById('clearAllBtn')?.addEventListener('click', () => void this.handleClearAll());
 
-        // Кнопка сброса ИИ
         document.getElementById('clearAiDataBtn')?.addEventListener('click', () => void this.handleClearAiData());
 
         document.getElementById('downloadDiagLogBtn')?.addEventListener('click', () => {

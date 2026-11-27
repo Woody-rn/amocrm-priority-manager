@@ -1,28 +1,31 @@
+import type { IconName } from './icons';
+
 // ====СТАТУСЫ================================================
 
 export type ClientStatus =
-    | 'new'                      // 🆕 Новый
-    | 'hot'                      // 🔥 Горячий
-    | 'warm'                     // 🤔 Тёплый
-    | 'active'                   // ⭐ Действующий
-    | 'renewal'                  // 🔄 Продление
-    | 'cold_competitor_software' // ⚔️ Конкурент ПО
-    | 'cold_competitor_dealer'   // 🏷️ Конкурент-дилер
-    | 'cold_refusal_demo'        // 📉 После демо
-    | 'cold_refusal_start'       // 🥶 На старте
-    | 'passive'                  // 🐢 Пассивный интерес
-    | 'unclear'                  // ❓ На уточнении
-    | 'dead'                     // 💀 Мёртвый
-    | 'not_target'               // 🚫 Нецелевой
-    | 'wild'                     // 🍒 Wild
-    | 'unknown';                 // unknown status
+    | 'new'                      // Новый
+    | 'hot'                      // Горячий
+    | 'warm'                     // Тёплый
+    | 'active'                   // Действующий
+    | 'renewal'                  // Продление
+    | 'cold_competitor_software' // Конкурент ПО
+    | 'cold_competitor_dealer'   // Конкурент-дилер
+    | 'cold_refusal_demo'        // После демо
+    | 'cold_refusal_start'       // На старте
+    | 'passive'                  // Пассивный интерес
+    | 'unclear'                  // На уточнении
+    | 'dead'                     // Нет связи
+    | 'not_target'               // Нецелевой
+    | 'wild'                     // Wild
+    | 'unknown';                 // Неизвестный статус
 
 export type StatusGroup = 'active' | 'current' | 'cold' | 'archive' | 'wild';
 
 export interface StatusConfig {
     label: string;
     fullLabel: string;
-    icon: string;
+    icon: IconName;   // Ключ SVG-иконки из src/shared/icons.ts
+    emoji: string;    // Текстовый фолбэк для нативных <select>/<option>
     color: string;
     className: string;
     group: StatusGroup;
@@ -79,9 +82,9 @@ export interface TableColumn {
     label: string;
     visible: boolean;
     sortable?: boolean;
-    formatter?: (client: Client) => string | HTMLElement; // <-- добавили HTMLElement
+    formatter?: (client: Client) => string | HTMLElement;
 }
 
 export interface TableSettings {
-    visibleColumns: string[]; // массив ключей (keyof Client)
+    visibleColumns: string[];
 }

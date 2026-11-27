@@ -1,11 +1,20 @@
 import type { Client, ClientStatus } from '../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER } from '../shared/statuses';
+import { getIcon, getStatusIconBox } from '../shared/icons';
 
 // ====RENDER CLIENTS=========================================
 
 export interface ClientCallbacks {
     onStatusChange: (id: string, status: ClientStatus) => void;
     onDelete: (id: string) => void;
+}
+
+let globalListenersBound = false;
+
+function closeAllStatusDropdowns(): void {
+    document.querySelectorAll('.custom-status-select.is-open').forEach((el) => {
+        el.classList.remove('is-open');
+    });
 }
 
 export function renderClients(
@@ -15,6 +24,16 @@ export function renderClients(
     baseUrl: string,
     callbacks: ClientCallbacks
 ): void {
+    if (!globalListenersBound) {
+        document.addEventListener('click', (e) => {
+            if (!(e.target as HTMLElement).closest('.custom-status-select')) {
+                closeAllStatusDropdowns();
+            }
+        });
+        container.addEventListener('scroll', closeAllStatusDropdowns, { passive: true });
+        globalListenersBound = true;
+    }
+
     container.innerHTML = '';
 
     if (clients.length === 0) {
@@ -42,8 +61,8 @@ function renderClientItem(
     client: Client,
     searchQuery: string,
     baseUrl: string,
-    callbacks: ClientCallbacks): HTMLElement {
-
+    callbacks: ClientCallbacks
+): HTMLElement {
     const config = STATUS_CONFIG[client.status];
 
     const item = document.createElement('div');
@@ -65,17 +84,18 @@ function renderClientItem(
     deleteOverlay.appendChild(deleteText);
     item.appendChild(deleteOverlay);
 
-    // 2. Имя + ссылка (контент)
+    // 2. Имя + ссылка
     const nameWrapper = document.createElement('div');
     nameWrapper.className = 'client-name-wrapper';
 
     if (client.leadId) {
         const link = document.createElement('a');
-        link.href = baseUrl ? `${baseUrl}/leads/detail/${client.leadId}` : `/leads/detail/${client.leadId}`;
+        const cleanBase = baseUrl.replace(/\/+$/, '');
+        link.href = cleanBase ? `${cleanBase}/leads/detail/${client.leadId}` : `/leads/detail/${client.leadId}`;
         link.className = 'client-link';
         link.title = 'Открыть сделку в amoCRM';
         link.target = '_blank';
-        link.textContent = '🔗';
+        link.innerHTML = getIcon('externalLink', 13);
         nameWrapper.appendChild(link);
     }
 
@@ -84,7 +104,6 @@ function renderClientItem(
     name.title = client.name;
 
     if (searchQuery.trim()) {
-        // ИСПРАВЛЕНО: Сначала экранируем потенциально опасный HTML, затем подсвечиваем совпадения
         name.innerHTML = highlightText(escapeHtml(client.name), escapeHtml(searchQuery));
     } else {
         name.textContent = client.name;
@@ -93,27 +112,9 @@ function renderClientItem(
     nameWrapper.appendChild(name);
     item.appendChild(nameWrapper);
 
-    // 3. Селект статуса
-    const select = document.createElement('select');
-    select.className = 'client-status-select';
-    select.dataset.clientId = client.id;
-
-    STATUS_ORDER.forEach((status) => {
-        const option = document.createElement('option');
-        option.value = status;
-        option.textContent = `${STATUS_CONFIG[status].icon} ${STATUS_CONFIG[status].fullLabel}`;
-        if (status === client.status) option.selected = true;
-        select.appendChild(option);
-    });
-
-    select.addEventListener('change', (e) => {
-        callbacks.onStatusChange(
-            client.id,
-            (e.target as HTMLSelectElement).value as ClientStatus
-        );
-    });
-
-    item.appendChild(select);
+    // 3. Кастомный селект статуса с SVG-иконками из единого центра
+    const dropdown = createCustomStatusSelect(client, callbacks.onStatusChange);
+    item.appendChild(dropdown);
 
     // ==== ЛОГИКА УДЕРЖАНИЯ ДЛЯ УДАЛЕНИЯ ====
 
@@ -129,9 +130,8 @@ function renderClientItem(
     };
 
     const startHold = (e: MouseEvent) => {
-        // Игнорируем клики по интерактивным элементам и правую кнопку мыши
         const target = e.target as HTMLElement;
-        if (e.button !== 0 || target.closest('select') || target.closest('a')) {
+        if (e.button !== 0 || target.closest('.custom-status-select') || target.closest('a')) {
             return;
         }
 
@@ -139,10 +139,8 @@ function renderClientItem(
         startX = e.clientX;
         startY = e.clientY;
 
-        // Добавляем класс, который запускает CSS-анимацию
         item.classList.add('client-item--deleting');
 
-        // По завершении анимации (1.2 сек) удаляем
         holdTimeout = setTimeout(() => {
             if (isHolding) {
                 isHolding = false;
@@ -153,7 +151,6 @@ function renderClientItem(
 
     const onMouseMove = (e: MouseEvent) => {
         if (!isHolding) return;
-        // Если пользователь сдвинул мышь больше чем на 10px (например, скроллит) - отменяем
         const distance = Math.sqrt(Math.pow(e.clientX - startX, 2) + Math.pow(e.clientY - startY, 2));
         if (distance > 10) {
             cancelHold();
@@ -168,12 +165,85 @@ function renderClientItem(
     return item;
 }
 
+// ====CUSTOM STATUS SELECT===================================
+
+function createCustomStatusSelect(
+    client: Client,
+    onStatusChange: (id: string, status: ClientStatus) => void
+): HTMLElement {
+    const currentConfig = STATUS_CONFIG[client.status];
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'custom-status-select';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'custom-status-select__trigger';
+    trigger.title = currentConfig.fullLabel;
+    trigger.innerHTML = `
+        ${getStatusIconBox(currentConfig, 18, 11)}
+        <span class="custom-status-select__label">${escapeHtml(currentConfig.label)}</span>
+        <span class="custom-status-select__arrow">${getIcon('chevronDown', 12)}</span>
+    `;
+
+    const menu = document.createElement('div');
+    menu.className = 'custom-status-select__menu';
+
+    STATUS_ORDER.forEach((status) => {
+        const cfg = STATUS_CONFIG[status];
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'custom-status-select__option';
+        if (status === client.status) {
+            option.classList.add('is-selected');
+        }
+
+        option.innerHTML = `
+            ${getStatusIconBox(cfg, 18, 11)}
+            <span class="custom-status-select__option-text">${escapeHtml(cfg.fullLabel)}</span>
+        `;
+
+        option.addEventListener('click', (e) => {
+            e.stopPropagation();
+            wrapper.classList.remove('is-open');
+            if (status !== client.status) {
+                onStatusChange(client.id, status);
+            }
+        });
+
+        menu.appendChild(option);
+    });
+
+    trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wasOpen = wrapper.classList.contains('is-open');
+        closeAllStatusDropdowns();
+
+        if (!wasOpen) {
+            wrapper.classList.add('is-open');
+
+            const triggerRect = trigger.getBoundingClientRect();
+            const menuRect = menu.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - triggerRect.bottom;
+
+            const left = Math.max(8, triggerRect.right - menuRect.width);
+            menu.style.left = `${left}px`;
+
+            if (spaceBelow < menuRect.height + 12 && triggerRect.top > menuRect.height + 12) {
+                menu.style.top = `${triggerRect.top - menuRect.height - 4}px`;
+            } else {
+                menu.style.top = `${triggerRect.bottom + 4}px`;
+            }
+        }
+    });
+
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(menu);
+    return wrapper;
+}
+
 // ====ESCAPE HTML============================================
 
-/**
- * Преобразует опасные символы в HTML-сущности, чтобы предотвратить XSS.
- * Например, '<' становится '&lt;'.
- */
 function escapeHtml(str: string): string {
     return str.replace(/[&<>"']/g, (match) => {
         const map: Record<string, string> = {
@@ -192,10 +262,8 @@ function escapeHtml(str: string): string {
 function highlightText(text: string, query: string): string {
     if (!query.trim()) return text;
 
-    // Экранируем спецсимволы регулярного выражения в запросе
     const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escapedQuery})`, 'gi');
 
-    // Возвращаем текст с обернутыми совпадениями
     return text.replace(regex, '<span class="highlight">$1</span>');
 }

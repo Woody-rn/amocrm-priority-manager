@@ -384,14 +384,12 @@ body {
 
 /* ====HELP STYLES (Парящие карточки)======================== */
 
-/* Контейнер для карточек */
 .help-container {
     display: flex;
     flex-direction: column;
     gap: 24px;
 }
 
-/* САМИ КАРТОЧКИ */
 .help-section {
     background: var(--bg-card, #ffffff);
     border-radius: 12px;
@@ -414,18 +412,16 @@ body {
 
 /* ====СТАТУСЫ (Группы)====================================== */
 .help-group {
-    margin-bottom: 24px; /* Отступ между группами */
+    margin-bottom: 24px;
     padding-bottom: 16px;
-    border-bottom: 1px dashed var(--border-color, #ddd); /* Разделитель между группами */
+    border-bottom: 1px dashed var(--border-color, #ddd);
 }
 
-/* Убираем линию у последней группы */
 .help-group:last-child {
     border-bottom: none;
     margin-bottom: 0;
 }
 
-/* Заголовок группы (Активные, Холодные и т.д.) */
 .help-group h3 {
     font-size: 15px;
     margin: 0 0 12px;
@@ -449,7 +445,7 @@ body {
 .help-status-list {
     display: flex;
     flex-direction: column;
-    gap: 6px; /* Отступ между строками */
+    gap: 6px;
 }
 
 .help-status-row {
@@ -682,6 +678,102 @@ body {
     font-family: inherit;
     background: var(--bg-card, #fff);
     color: var(--text-main, #333);
+}
+
+/* ====TABLE CUSTOM STATUS FILTER============================= */
+.table-status-filter {
+    position: relative;
+    display: inline-block;
+    min-width: 190px;
+}
+
+.table-status-filter__trigger {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 6px;
+    background: var(--bg-card, #fff);
+    color: var(--text-main, #333);
+    font-size: 14px;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.table-status-filter__trigger:hover {
+    background: var(--bg-hover, #f9f9f9);
+}
+
+.table-status-filter__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.table-status-filter__arrow {
+    display: inline-flex;
+    color: var(--text-muted, #888);
+    transition: transform 0.15s;
+}
+
+.table-status-filter.is-open .table-status-filter__arrow {
+    transform: rotate(180deg);
+}
+
+.table-status-filter__menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 220px;
+    max-height: 280px;
+    overflow-y: auto;
+    background: var(--bg-card, #fff);
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    padding: 4px;
+    z-index: 120;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.table-status-filter.is-open .table-status-filter__menu {
+    display: flex;
+}
+
+.table-status-filter__option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-main, #333);
+    font-size: 13px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.table-status-filter__option:hover {
+    background: var(--bg-hover, #f0f0f0);
+}
+
+.table-status-filter__option.is-selected {
+    background: rgba(33, 150, 243, 0.12);
+    font-weight: 600;
 }
 
 .table-columns-btn {

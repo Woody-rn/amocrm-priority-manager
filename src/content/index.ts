@@ -3,6 +3,7 @@ import type { PageType } from '../shared/constants';
 import { STORAGE_KEYS, URL_PATTERNS, SIDEBAR_DEFAULT_WIDTH, SELECTORS } from '../shared/constants';
 import { STATUS_ORDER } from '../shared/statuses';
 import { StorageService } from '../shared/storage';
+import { SettingsService } from '../shared/settings';
 import { buildClientIndexes } from '../shared/utils/build-client-indexes';
 import { extractLeadIdFromElement, extractNameFromElement } from '../shared/utils/parsers';
 import { StatusResolver } from './status-resolver';
@@ -14,18 +15,17 @@ import type { IClientExtractor } from './extractors/IClientExtractor';
 import { EnrichmentExtractor } from './extractors/EnrichmentExtractor';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { groupListRowsByDate } from './date-grouper';
-import { AiPanel } from './ai-panel'; // <-- ИМПОРТ
+import { AiPanel } from './ai-panel';
 
 class ContentApp {
     private storage = new StorageService();
+    private settingsService = new SettingsService();
     private highlighter = new Highlighter();
     private quickPanel = new QuickPanel((clientName, status) =>
         this.handleStatusSelect(clientName, status)
     );
     private diag = new DiagnosticsService('content');
     private enrichmentExtractor = new EnrichmentExtractor();
-
-    // Экземпляр панели ИИ
     private aiPanel = new AiPanel();
 
     private extractor: IClientExtractor | null = null;
@@ -51,6 +51,7 @@ class ContentApp {
         this.diag.log('INIT started');
 
         await this.loadVisibilitySettings();
+        await this.syncTheme();
         await this.createHandle();
         this.diag.log('Handle created');
         await this.refresh();
@@ -64,7 +65,21 @@ class ContentApp {
         this.diag.log('INIT complete');
     }
 
-    // ====SETTINGS=============================================
+    // ====SETTINGS & THEME=====================================
+
+    private async syncTheme(): Promise<void> {
+        const settings = await this.settingsService.getSettings();
+        const rawTheme = (settings as { theme?: string }).theme;
+        if (rawTheme === 'dark' || rawTheme === 'light') {
+            this.quickPanel.setTheme(rawTheme);
+            return;
+        }
+
+        const localData = await chrome.storage.local.get(null);
+        const found = Object.entries(localData).find(([k]) => k.toLowerCase().includes('theme'));
+        const theme = found?.[1] === 'dark' ? 'dark' : 'light';
+        this.quickPanel.setTheme(theme);
+    }
 
     private async loadVisibilitySettings(): Promise<void> {
         const res = await chrome.storage.local.get([
@@ -97,13 +112,21 @@ class ContentApp {
                 this.groupTasksByDate = changes[STORAGE_KEYS.groupTasksByDate].newValue === true;
                 this.render();
             }
+
+            // Отслеживание смены темы (и по прямому ключу theme, и внутри объекта настроек)
+            const themeKey = Object.keys(changes).find((k) => k.toLowerCase().includes('theme'));
+            if (themeKey) {
+                const theme = changes[themeKey].newValue === 'dark' ? 'dark' : 'light';
+                this.quickPanel.setTheme(theme);
+            } else if (Object.values(changes).some((c) => typeof c.newValue === 'object' && c.newValue && 'theme' in c.newValue)) {
+                void this.syncTheme();
+            }
         });
     }
 
     // ====REFRESH==============================================
 
     private async refresh(): Promise<void> {
-        // Управление кнопкой ИИ (только в карточке сделки)
         const textarea = document.querySelector('textarea#person_n') as HTMLTextAreaElement | null;
         if (textarea) {
             const leadId = extractLeadIdFromElement(textarea);
@@ -190,12 +213,12 @@ class ContentApp {
             if (this.groupTasksByDate && this.detectPage() === 'todo') {
                 groupListRowsByDate();
             } else {
-                document.querySelectorAll('.custom-date-separator').forEach(el => el.classList.remove('custom-date-separator'));
+                document.querySelectorAll('.custom-date-separator').forEach((el) => el.classList.remove('custom-date-separator'));
             }
 
             const firstEl = elements[0];
             if (!firstEl.dataset.clientName && attempt < 3) {
-                const hasVisible = elements.some(el => el.checkVisibility({
+                const hasVisible = elements.some((el) => el.checkVisibility({
                     checkOpacity: true,
                     checkVisibilityCSS: true
                 }));
@@ -224,7 +247,7 @@ class ContentApp {
             if (container && !container.contains(element)) continue;
 
             const leadId = extractLeadIdFromElement(element);
-            if (leadId && newClients.some(c => c.leadId === leadId)) continue;
+            if (leadId && newClients.some((c) => c.leadId === leadId)) continue;
 
             const client = this.extractor.extractClient(element);
             if (client) newClients.push(client);
@@ -289,8 +312,8 @@ class ContentApp {
             if (this.isRefreshing) return;
             if (!this.extractor) return;
 
-            const hasNewRows = mutations.some(m =>
-                Array.from(m.addedNodes).some(node =>
+            const hasNewRows = mutations.some((m) =>
+                Array.from(m.addedNodes).some((node) =>
                     node.nodeType === 1 &&
                     (node as HTMLElement).querySelector?.('a.js-navigate-link, textarea#person_n')
                 )
@@ -316,10 +339,11 @@ class ContentApp {
         document.addEventListener('mouseover', (e) => {
             const element = (e.target as HTMLElement).closest('a.js-navigate-link, textarea#person_n') as HTMLElement | null;
             if (element && element.dataset.clientName && element.dataset.status) {
-                this.quickPanel.show(element,
+                this.quickPanel.show(
+                    element,
                     element.dataset.clientName,
                     element.dataset.status as ClientStatus,
-                    this.highlightedStatuses // <-- Передаем глобальный профиль, а не локальный фильтр!
+                    this.highlightedStatuses
                 );
             }
         });
@@ -361,7 +385,7 @@ class ContentApp {
 
     private async handleStatusSelect(clientName: string, status: ClientStatus): Promise<void> {
         const element = Array.from(document.querySelectorAll('a.js-navigate-link, textarea#person_n'))
-            .find(el => (el as HTMLElement).dataset.clientName === clientName) as HTMLElement | null;
+            .find((el) => (el as HTMLElement).dataset.clientName === clientName) as HTMLElement | null;
 
         if (!element) return;
 
@@ -408,7 +432,6 @@ class ContentApp {
             () => this.getSavedSidebarWidth(),
             (width) => this.saveSidebarWidth(width),
             () => {
-                // Колбэк для кнопки ИИ
                 if (this.aiPanel) {
                     this.aiPanel.openFromHandle();
                 }

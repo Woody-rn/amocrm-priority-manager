@@ -1,5 +1,6 @@
 import type { Client, ClientStatus } from '../shared/types';
 import { STATUS_CONFIG } from '../shared/statuses';
+import { getIcon } from '../shared/icons';
 
 // ====HIGHLIGHTER=============================================
 
@@ -73,7 +74,7 @@ export class Highlighter {
 
         const statusBadge = document.createElement('span');
         statusBadge.className = `${this.BADGE_FIXED_CLASS} priority-badge-${this.getBadgeSuffix(status)}`;
-        statusBadge.textContent = `${config.icon} ${config.fullLabel}`;
+        statusBadge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
         if (this.isLightColor(status)) {
             statusBadge.classList.add('priority-badge-light');
         }
@@ -97,7 +98,7 @@ export class Highlighter {
         const badge = document.createElement('span');
 
         badge.className = `${this.BADGE_CLASS} priority-badge-${this.getBadgeSuffix(status)}`;
-        badge.textContent = `${config.icon} ${config.fullLabel}`;
+        badge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
 
         if (this.isLightColor(status)) {
             badge.classList.add('priority-badge-light');
@@ -120,7 +121,7 @@ export class Highlighter {
 
         const aiBadge = document.createElement('span');
         aiBadge.className = `${this.BADGE_CLASS} priority-badge-ai priority-badge-${this.getBadgeSuffix(client.aiRecommendedStatus)}`;
-        aiBadge.textContent = `🤖 ${aiConfig.icon} ${aiConfig.label}`;
+        aiBadge.innerHTML = `${getIcon('ai', 12)} ${getIcon(aiConfig.icon, 12)} <span>${aiConfig.label}</span>`;
         aiBadge.title = client.description || 'Рекомендация ИИ';
 
         if (this.isLightColor(client.aiRecommendedStatus)) {

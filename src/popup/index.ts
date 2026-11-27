@@ -3,6 +3,7 @@ import { STORAGE_KEYS } from '../shared/constants';
 import type { ClientStatus } from '../shared/types';
 import { StorageService } from '../shared/storage';
 import { applyTheme } from '../shared/utils/theme';
+import { injectDataIcons, getStatusIconBox } from '../shared/icons';
 
 // ====POPUP APP==============================================
 
@@ -16,6 +17,7 @@ class PopupApp {
     private visibleStatuses: string[] = [];
 
     async init(): Promise<void> {
+        injectDataIcons();
         await applyTheme();
         this.renderVersion();
         await this.loadSettings();
@@ -32,19 +34,15 @@ class PopupApp {
     }
 
     private async loadSettings(): Promise<void> {
-        // Загружаем глобальный профиль
         const profileRes = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
         this.profileStatuses = (profileRes[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];
 
-        // Загружаем локальный фильтр (если он есть)
         const quickRes = await chrome.storage.local.get(STORAGE_KEYS.quickFilterStatuses);
         const savedQuick = quickRes[STORAGE_KEYS.quickFilterStatuses] as string[] | undefined;
 
         if (savedQuick) {
-            // Если локальный фильтр сохранен, используем его (но только те статусы, что есть в профиле)
             this.visibleStatuses = savedQuick.filter(s => this.profileStatuses.includes(s));
         } else {
-            // Если нет — показываем всё, что есть в профиле
             this.visibleStatuses = [...this.profileStatuses];
         }
     }
@@ -69,7 +67,6 @@ class PopupApp {
         const clients = await this.storage.getAllClients();
         container.innerHTML = '';
 
-        // Конфигурация групп (без заголовков и без технических статусов)
         const groups: { statuses: ClientStatus[]; isCold?: boolean }[] = [
             { statuses: ['new'] },
             { statuses: ['hot', 'warm'] },
@@ -82,9 +79,7 @@ class PopupApp {
         ];
 
         groups.forEach(group => {
-            // Показываем только те, что есть в ГЛОБАЛЬНОМ профиле
             const allowedGroupStatuses = group.statuses.filter(s => this.profileStatuses.includes(s));
-
             if (allowedGroupStatuses.length === 0) return;
 
             const groupEl = document.createElement('div');
@@ -99,15 +94,13 @@ class PopupApp {
             allowedGroupStatuses.forEach((status) => {
                 const config = STATUS_CONFIG[status];
                 const count = clients.filter((c) => c.status === status).length;
-
-                // Проверяем, стоит ли галочка в ЛОКАЛЬНОМ фильтре
                 const isChecked = this.visibleStatuses.includes(status);
 
                 const row = document.createElement('label');
                 row.className = 'popup-stat-row';
                 row.innerHTML = `
                     <input type="checkbox" class="popup-stat-checkbox" value="${status}" ${isChecked ? 'checked' : ''}>
-                    <span class="popup-stat-icon">${config.icon}</span>
+                    ${getStatusIconBox(config, { boxSize: 22, iconSize: 13 })}
                     <span class="popup-stat-label" title="${config.label}">${config.label}</span>
                     <span class="popup-stat-count">${count}</span>
                 `;
@@ -131,7 +124,6 @@ class PopupApp {
             container.appendChild(groupEl);
         });
 
-        // ==== ПЕРЕНОСИМ СЧЕТЧИК ВНИЗ ====
         const total = document.createElement('div');
         total.className = 'popup-stat-total';
         total.innerHTML = `<span>Всего клиентов</span><strong>${clients.length}</strong>`;
@@ -139,19 +131,14 @@ class PopupApp {
     }
 
     private async saveQuickFilter(): Promise<void> {
-        // Сохраняем локальные галочки в отдельный ключ (quickFilterStatuses)
-        // Технические статусы (wild, unknown) всегда должны быть включены в подсветку,
-        // но в Popup мы их не показываем.
         const toSave = Array.from(new Set([...this.visibleStatuses, 'wild', 'unknown']));
-        await chrome.storage.local.set({ 'quickFilterStatuses': toSave });
+        await chrome.storage.local.set({ [STORAGE_KEYS.quickFilterStatuses]: toSave });
     }
 
     private setupStorageListener(): void {
         chrome.storage.onChanged.addListener((changes, namespace) => {
             if (namespace === 'local' && changes[STORAGE_KEYS.highlightedStatuses]) {
-                // Если профиль изменился в настройках — обновляем Popup
                 this.profileStatuses = changes[STORAGE_KEYS.highlightedStatuses].newValue || [];
-                // Сбрасываем локальный фильтр, чтобы он соответствовал новому профилю
                 this.visibleStatuses = [...this.profileStatuses];
                 void this.renderStats();
             }
@@ -159,13 +146,13 @@ class PopupApp {
     }
 
     private addEventListeners(): void {
-        document.getElementById('openSettingsBtn')?.addEventListener('click', () => {
-            void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#settings') });
+        document.getElementById('openAnalyticsBtn')?.addEventListener('click', () => {
+            void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#analytics') });
             window.close();
         });
 
-        document.getElementById('openAnalyticsBtn')?.addEventListener('click', () => {
-            void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#analytics') });
+        document.getElementById('openSettingsBtn')?.addEventListener('click', () => {
+            void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#settings') });
             window.close();
         });
 
@@ -174,14 +161,12 @@ class PopupApp {
             window.close();
         });
 
-        // Выбрать все (включает все, что есть в ПРОФИЛЕ)
         document.getElementById('selectAllBtn')?.addEventListener('click', () => {
             this.visibleStatuses = [...this.profileStatuses];
             void this.saveQuickFilter();
             void this.renderStats();
         });
 
-        // Снять все
         document.getElementById('deselectAllBtn')?.addEventListener('click', () => {
             this.visibleStatuses = [];
             void this.saveQuickFilter();

@@ -1,6 +1,7 @@
 import type { Client, ClientStatus } from '../shared/types';
 import type { StatusGroup } from '../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER, GROUP_LABELS, GROUP_ORDER } from '../shared/statuses';
+import { getIcon, getStatusIconBox } from '../shared/icons';
 
 // ====TYPES==================================================
 
@@ -11,7 +12,6 @@ export interface FilterState {
 }
 
 export interface FilterCallbacks {
-    // Второй параметр указывает, нужно ли перерисовывать сами фильтры
     onChange: (state: FilterState, needsRerender: boolean) => void;
 }
 
@@ -26,7 +26,7 @@ export class FiltersController {
         private readonly container: HTMLElement,
         initialState: FilterState,
         callbacks: FilterCallbacks,
-        allowedStatuses: string[] = [] // <-- 4-й аргумент
+        allowedStatuses: string[] = []
     ) {
         this.state = initialState;
         this.callbacks = callbacks;
@@ -48,13 +48,12 @@ export class FiltersController {
 
         const clearBtn = document.createElement('button');
         clearBtn.className = 'filters-search__clear';
-        clearBtn.textContent = '✕';
+        clearBtn.innerHTML = getIcon('close', 12);
         clearBtn.style.display = this.state.searchQuery ? 'flex' : 'none';
 
         searchInput.addEventListener('input', () => {
             this.state.searchQuery = searchInput.value;
             clearBtn.style.display = searchInput.value ? 'flex' : 'none';
-            // false — не перерисовывать фильтры (сохраняем фокус)
             this.callbacks.onChange(this.state, false);
         });
 
@@ -62,7 +61,6 @@ export class FiltersController {
             searchInput.value = '';
             this.state.searchQuery = '';
             clearBtn.style.display = 'none';
-            // true — перерисовываем, чтобы скрыть крестик
             this.callbacks.onChange(this.state, true);
             searchInput.focus();
         });
@@ -76,12 +74,10 @@ export class FiltersController {
         groupsWrapper.className = 'filters-groups';
 
         GROUP_ORDER.forEach((group) => {
-            // ФИЛЬТРУЕМ статусы: только те, что в группе И разрешены профилем
             const groupStatuses = STATUS_ORDER.filter(
                 (s) => STATUS_CONFIG[s].group === group && this.allowedStatuses.includes(s)
             );
 
-            // Если в группе не осталось доступных статусов, не рисуем ее вовсе
             if (groupStatuses.length === 0) return;
 
             const groupDiv = document.createElement('div');
@@ -119,19 +115,17 @@ export class FiltersController {
             const expandBtn = document.createElement('button');
             expandBtn.className = 'filters-group__expand';
             const isExpanded = this.state.expandedGroups.has(group);
-            expandBtn.textContent = isExpanded ? '▼' : '▶';
+            expandBtn.innerHTML = isExpanded ? getIcon('chevronDown', 13) : getIcon('chevronRight', 13);
 
             header.appendChild(checkbox);
             header.appendChild(label);
             header.appendChild(expandBtn);
             groupDiv.appendChild(header);
 
-            // СОЗДАЕМ КОНТЕЙНЕР ДЛЯ ВЛОЖЕННЫХ ЭЛЕМЕНТОВ ЗАРАНЕЕ
             const items = document.createElement('div');
             items.className = 'filters-group__items';
-            items.style.display = isExpanded ? 'block' : 'none'; // Управляем видимостью
+            items.style.display = isExpanded ? 'block' : 'none';
 
-            // Заполняем items статусами
             groupStatuses.forEach((status) => {
                 const config = STATUS_CONFIG[status];
                 const row = document.createElement('label');
@@ -153,7 +147,7 @@ export class FiltersController {
 
                 const icon = document.createElement('span');
                 icon.className = 'filters-group__item-icon';
-                icon.textContent = config.icon;
+                icon.innerHTML = getStatusIconBox(config, 18, 12);
 
                 const name = document.createElement('span');
                 name.className = 'filters-group__item-name';
@@ -172,7 +166,6 @@ export class FiltersController {
                 items.appendChild(row);
             });
 
-            // ОБРАБОТЧИК КЛИКА НА СТРЕЛОЧКУ
             expandBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -184,11 +177,9 @@ export class FiltersController {
                     this.state.expandedGroups.add(group);
                 }
 
-                // Меняем визуал без перерисовки всего UI
-                expandBtn.textContent = currentlyExpanded ? '▶' : '▼';
+                expandBtn.innerHTML = currentlyExpanded ? getIcon('chevronRight', 13) : getIcon('chevronDown', 13);
                 items.style.display = currentlyExpanded ? 'none' : 'block';
 
-                // Сохраняем состояние в БД (но фильтры не перерисовываем)
                 this.callbacks.onChange(this.state, false);
             });
 
@@ -216,17 +207,14 @@ export class FiltersController {
 
 export function applyFilters(clients: Client[], state: FilterState, allowedStatuses: string[]): Client[] {
     return clients.filter((client) => {
-        // 1. Если статус клиента скрыт в профиле — не показываем его вообще
         if (!allowedStatuses.includes(client.status)) {
             return false;
         }
 
-        // 2. Если в фильтре снята галочка с этого статуса — скрываем
         if (!state.selectedStatuses.has(client.status)) {
             return false;
         }
 
-        // 3. Поиск по тексту
         if (state.searchQuery.trim()) {
             const query = state.searchQuery.toLowerCase().trim();
             const fields = [

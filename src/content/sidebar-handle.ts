@@ -1,4 +1,5 @@
 import { SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH } from '../shared/constants';
+import { getIcon } from '../shared/icons';
 
 // ====SIDEBAR HANDLE=========================================
 
@@ -44,7 +45,7 @@ export class SidebarHandle {
         const sidebarBtn = document.createElement('div');
         sidebarBtn.className = 'amo-tools-btn amo-tools-btn--sidebar';
         sidebarBtn.innerHTML = `
-            <span>📊</span>
+            <span>${getIcon('panel', 16)}</span>
             <span class="amo-tools-btn__text">Панель</span>
         `;
         sidebarBtn.title = 'Открыть панель';
@@ -56,7 +57,7 @@ export class SidebarHandle {
         // Кнопка ИИ (только иконка)
         const aiBtn = document.createElement('div');
         aiBtn.className = 'amo-tools-btn amo-tools-btn--ai';
-        aiBtn.innerHTML = `🤖`;
+        aiBtn.innerHTML = getIcon('ai', 18);
         aiBtn.title = 'ИИ-Анализ';
         aiBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -156,7 +157,7 @@ export class SidebarHandle {
 
         const closeBtn = document.createElement('button');
         closeBtn.className = 'sidebar-close-btn';
-        closeBtn.innerHTML = '✕';
+        closeBtn.innerHTML = getIcon('close', 16);
         closeBtn.addEventListener('click', () => this.closeSidebar());
 
         container.appendChild(resizeHandle);

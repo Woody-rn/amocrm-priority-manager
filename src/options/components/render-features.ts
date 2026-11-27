@@ -1,5 +1,6 @@
 import type { ClientStatus } from '../../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER, GROUP_LABELS, GROUP_ORDER } from '../../shared/statuses';
+import { getStatusBadge } from '../../shared/icons';
 
 const t = (key: string) => chrome.i18n.getMessage(key);
 
@@ -82,8 +83,7 @@ export function renderFeatures(container: HTMLElement): void {
 
             item.innerHTML = `
                 <div class="help-status-row__left">
-                    <span class="help-status-icon">${config.icon}</span>
-                    <span class="help-status-name">${config.label}</span>
+                    ${getStatusBadge(config)}
                 </div>
                 <div class="help-status-row__right">
                     <span class="help-status-desc">— ${config.description}</span>
@@ -115,8 +115,7 @@ export function renderFeatures(container: HTMLElement): void {
 
         item.innerHTML = `
             <div class="help-status-row__left">
-                <span class="help-status-icon">${config.icon}</span>
-                <span class="help-status-name">${config.label}</span>
+                ${getStatusBadge(config)}
             </div>
             <div class="help-status-row__right">
                 <span class="help-status-desc">— ${config.description}</span>

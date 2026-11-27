@@ -13,6 +13,7 @@ import {
 import { applyTheme } from '../shared/utils/theme';
 import { CollapsedStateService, type CollapsedState } from './collapsed-state.service';
 import { DiagnosticsService } from '../shared/diagnostics';
+import { injectDataIcons } from '../shared/icons';
 
 // ====STORAGE FOR FILTERS====================================
 
@@ -60,6 +61,7 @@ class SidebarApp {
 
     async init(): Promise<void> {
         this.diag.log('Sidebar init started');
+        injectDataIcons();
         await applyTheme();
         const settings = await this.settingsService.getSettings();
         this.baseUrl = settings.baseUrl;
@@ -97,7 +99,6 @@ class SidebarApp {
         const clientsContainer = document.getElementById('clientsList');
         if (!clientsContainer) return;
 
-        // Передаем this.allowedStatuses третьим аргументом
         const filtered = applyFilters(this.allClients, this.filterState, this.allowedStatuses);
 
         renderClients(
@@ -131,7 +132,7 @@ class SidebarApp {
                     }
                 }
             },
-            this.allowedStatuses // <-- Передаем 4-м аргументом
+            this.allowedStatuses
         );
 
         this.filtersController.render(this.allClients);
@@ -192,11 +193,10 @@ class SidebarApp {
                 });
             }
 
-            // Если профиль статусов изменился — перерисовываем фильтры
             if (changes[STORAGE_KEYS.highlightedStatuses]) {
                 this.allowedStatuses = changes[STORAGE_KEYS.highlightedStatuses].newValue || [];
                 if (this.filtersController) {
-                    this.setupFilters(); // Пересоздаем с новыми статусами
+                    this.setupFilters();
                 }
             }
         });

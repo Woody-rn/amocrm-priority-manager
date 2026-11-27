@@ -1,13 +1,13 @@
 import type { Client, TableColumn, TableSettings } from '../../shared/types';
-import { STATUS_CONFIG } from '../../shared/statuses';
+import { STATUS_CONFIG, STATUS_ORDER } from '../../shared/statuses';
 import { STORAGE_KEYS } from '../../shared/constants';
 import { StorageService } from '../../shared/storage';
 import { SettingsService } from '../../shared/settings';
+import { getIcon, getStatusBadge, getStatusIconBox } from '../../shared/icons';
 
 const storage = new StorageService();
 const settingsService = new SettingsService();
 
-// Глобальная переменная для предотвращения утечки памяти
 let globalOutsideClickHandler: ((e: MouseEvent) => void) | null = null;
 
 // ====КОНФИГУРАЦИЯ КОЛОНОК===================================
@@ -15,8 +15,15 @@ let globalOutsideClickHandler: ((e: MouseEvent) => void) | null = null;
 const COLUMNS: TableColumn[] = [
     // Основные
     { key: 'name', label: 'Название', visible: true, sortable: true },
-    { key: 'status', label: 'Статус', visible: true, sortable: true,
-        formatter: (c) => `${STATUS_CONFIG[c.status]?.icon || '❓'} ${STATUS_CONFIG[c.status]?.label || c.status}`
+    {
+        key: 'status',
+        label: 'Статус',
+        visible: true,
+        sortable: true,
+        formatter: (c) => {
+            const cfg = STATUS_CONFIG[c.status];
+            return cfg ? getStatusBadge(cfg, { iconSize: 13, fontSize: 12 }) : c.status;
+        }
     },
     { key: 'directionAndFunnel', label: 'Воронка', visible: true, sortable: true },
 
@@ -28,20 +35,40 @@ const COLUMNS: TableColumn[] = [
 
     // Ссылки и ИИ
     { key: 'leadUrl', label: 'Сделка', visible: true, sortable: false },
-    { key: 'aiScore', label: 'Оценка ИИ', visible: false, sortable: true,
-        formatter: (c) => c.aiScore != null ? String(c.aiScore) : ''
+    {
+        key: 'aiScore',
+        label: 'Оценка ИИ',
+        visible: false,
+        sortable: true,
+        formatter: (c) => (c.aiScore != null ? String(c.aiScore) : '')
     },
-    { key: 'aiRecommendedStatus', label: 'Рекоменд. статус', visible: false, sortable: true,
-        formatter: (c) => c.aiRecommendedStatus ? `${STATUS_CONFIG[c.aiRecommendedStatus]?.icon || ''} ${STATUS_CONFIG[c.aiRecommendedStatus]?.label}` : ''
+    {
+        key: 'aiRecommendedStatus',
+        label: 'Рекоменд. статус',
+        visible: false,
+        sortable: true,
+        formatter: (c) => {
+            if (!c.aiRecommendedStatus) return '';
+            const cfg = STATUS_CONFIG[c.aiRecommendedStatus];
+            return cfg ? getStatusBadge(cfg, { iconSize: 13, fontSize: 12 }) : c.aiRecommendedStatus;
+        }
     },
     { key: 'description', label: 'Описание (ИИ)', visible: false, sortable: false },
 
     // Служебные
     { key: 'leadId', label: 'leadId', visible: false, sortable: true },
-    { key: 'createdAt', label: 'Создана', visible: false, sortable: true,
+    {
+        key: 'createdAt',
+        label: 'Создана',
+        visible: false,
+        sortable: true,
         formatter: (c) => new Date(c.createdAt).toLocaleDateString('ru-RU')
     },
-    { key: 'updatedAt', label: 'Обновлена', visible: false, sortable: true,
+    {
+        key: 'updatedAt',
+        label: 'Обновлена',
+        visible: false,
+        sortable: true,
         formatter: (c) => new Date(c.updatedAt).toLocaleDateString('ru-RU')
     }
 ];
@@ -52,6 +79,7 @@ export function renderTable(container: HTMLElement): void {
     container.innerHTML = '';
 
     let baseUrl = '';
+    let selectedStatus = '';
 
     // 1. Панель управления (Поиск, Статус, Кнопка колонок, Экспорт)
     const controls = document.createElement('div');
@@ -62,17 +90,77 @@ export function renderTable(container: HTMLElement): void {
     searchInput.placeholder = 'Поиск по всем полям...';
     searchInput.className = 'table-search';
 
-    const statusFilter = document.createElement('select');
-    statusFilter.className = 'table-filter';
-    statusFilter.innerHTML = '<option value="">Все статусы</option>' +
-        Object.entries(STATUS_CONFIG).map(([key, cfg]) =>
-            `<option value="${key}">${cfg.icon} ${cfg.label}</option>`
-        ).join('');
+    // Кастомный фильтр статусов на базе Lucide
+    const statusFilterWrapper = document.createElement('div');
+    statusFilterWrapper.className = 'table-status-filter';
+
+    const statusTrigger = document.createElement('button');
+    statusTrigger.type = 'button';
+    statusTrigger.className = 'table-status-filter__trigger';
+    statusTrigger.innerHTML = `
+        <span class="table-status-filter__label">Все статусы</span>
+        <span class="table-status-filter__arrow">${getIcon('chevronDown', 14)}</span>
+    `;
+
+    const statusMenu = document.createElement('div');
+    statusMenu.className = 'table-status-filter__menu';
+
+    const buildFilterOptions = () => {
+        statusMenu.innerHTML = '';
+
+        const allOption = document.createElement('button');
+        allOption.type = 'button';
+        allOption.className = `table-status-filter__option ${selectedStatus === '' ? 'is-selected' : ''}`;
+        allOption.textContent = 'Все статусы';
+        allOption.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedStatus = '';
+            statusTrigger.querySelector('.table-status-filter__label')!.textContent = 'Все статусы';
+            statusFilterWrapper.classList.remove('is-open');
+            buildFilterOptions();
+            updateTable();
+        });
+        statusMenu.appendChild(allOption);
+
+        STATUS_ORDER.forEach((key) => {
+            const cfg = STATUS_CONFIG[key];
+            if (!cfg) return;
+
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = `table-status-filter__option ${selectedStatus === key ? 'is-selected' : ''}`;
+            option.innerHTML = `${getStatusIconBox(cfg, 20, 12)} <span>${cfg.label}</span>`;
+            option.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectedStatus = key;
+                statusTrigger.querySelector('.table-status-filter__label')!.innerHTML =
+                    `${getStatusIconBox(cfg, 18, 11)} <span>${cfg.label}</span>`;
+                statusFilterWrapper.classList.remove('is-open');
+                buildFilterOptions();
+                updateTable();
+            });
+            statusMenu.appendChild(option);
+        });
+    };
+
+    buildFilterOptions();
+
+    statusTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        columnsDropdown.style.display = 'none';
+        statusFilterWrapper.classList.toggle('is-open');
+    });
+
+    statusFilterWrapper.appendChild(statusTrigger);
+    statusFilterWrapper.appendChild(statusMenu);
 
     // Кнопка "Настройка колонок" и выпадающее меню
     const columnsBtn = document.createElement('button');
     columnsBtn.className = 'table-columns-btn';
-    columnsBtn.textContent = '⚙️ Колонки';
+    columnsBtn.style.display = 'inline-flex';
+    columnsBtn.style.alignItems = 'center';
+    columnsBtn.style.gap = '6px';
+    columnsBtn.innerHTML = `${getIcon('settings', 14)} Колонки`;
 
     const columnsDropdown = document.createElement('div');
     columnsDropdown.className = 'table-columns-dropdown';
@@ -86,7 +174,7 @@ export function renderTable(container: HTMLElement): void {
         { title: 'Служебные', keys: ['leadId', 'createdAt', 'updatedAt'] }
     ];
 
-    groups.forEach(group => {
+    groups.forEach((group) => {
         const groupDiv = document.createElement('div');
         groupDiv.className = 'table-columns-group';
 
@@ -95,8 +183,8 @@ export function renderTable(container: HTMLElement): void {
         title.textContent = group.title;
         groupDiv.appendChild(title);
 
-        group.keys.forEach(key => {
-            const col = COLUMNS.find(c => c.key === key);
+        group.keys.forEach((key) => {
+            const col = COLUMNS.find((c) => c.key === key);
             if (!col) return;
 
             const label = document.createElement('label');
@@ -123,12 +211,16 @@ export function renderTable(container: HTMLElement): void {
 
     // Кнопка "Экспорт в CSV"
     const exportBtn = document.createElement('button');
-    exportBtn.className = 'table-columns-btn'; // Используем тот же стиль
-    exportBtn.textContent = '📥 Экспорт в CSV';
+    exportBtn.className = 'table-columns-btn';
+    exportBtn.style.display = 'inline-flex';
+    exportBtn.style.alignItems = 'center';
+    exportBtn.style.gap = '6px';
+    exportBtn.innerHTML = `${getIcon('download', 14)} Экспорт в CSV`;
 
     // Обработчик клика по кнопке колонок
     columnsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        statusFilterWrapper.classList.remove('is-open');
         columnsDropdown.style.display = columnsDropdown.style.display === 'none' ? 'block' : 'none';
     });
 
@@ -138,16 +230,19 @@ export function renderTable(container: HTMLElement): void {
     }
 
     globalOutsideClickHandler = (e: MouseEvent) => {
-        if (!(e.target as HTMLElement).closest('.table-columns-btn') &&
-            !(e.target as HTMLElement).closest('.table-columns-dropdown')) {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.table-columns-btn') && !target.closest('.table-columns-dropdown')) {
             columnsDropdown.style.display = 'none';
+        }
+        if (!target.closest('.table-status-filter')) {
+            statusFilterWrapper.classList.remove('is-open');
         }
     };
 
     document.addEventListener('click', globalOutsideClickHandler);
 
     controls.appendChild(searchInput);
-    controls.appendChild(statusFilter);
+    controls.appendChild(statusFilterWrapper);
     controls.appendChild(columnsBtn);
     controls.appendChild(exportBtn);
     controls.appendChild(columnsDropdown);
@@ -169,15 +264,21 @@ export function renderTable(container: HTMLElement): void {
 
     const updateTable = () => {
         const query = searchInput.value.toLowerCase().trim();
-        const status = statusFilter.value;
 
         filteredClients = allClients.filter((c) => {
-            if (status && c.status !== status) return false;
+            if (selectedStatus && c.status !== selectedStatus) return false;
             if (query) {
                 const fields = [
-                    c.name, c.parserCompanyName, c.originalCompanyName,
-                    c.leadId, c.originalCompanyINN, c.directionAndFunnel, c.description
-                ].filter(Boolean).map(String);
+                    c.name,
+                    c.parserCompanyName,
+                    c.originalCompanyName,
+                    c.leadId,
+                    c.originalCompanyINN,
+                    c.directionAndFunnel,
+                    c.description
+                ]
+                    .filter(Boolean)
+                    .map(String);
                 if (!fields.some((f) => f.toLowerCase().includes(query))) return false;
             }
             return true;
@@ -239,28 +340,26 @@ export function renderTable(container: HTMLElement): void {
                     const cleanPath = client.leadUrl.replace(/^\/+/, '');
                     a.href = client.leadUrl.startsWith('http') ? client.leadUrl : `${cleanBase}/${cleanPath}`;
                     a.target = '_blank';
-                    a.textContent = '🔗';
+                    a.innerHTML = getIcon('link', 15);
                     a.title = 'Открыть сделку';
                     a.className = 'table-link-icon';
                     td.appendChild(a);
-                }
-                else if (col.key === 'companyUrl' && client.companyUrl) {
+                } else if (col.key === 'companyUrl' && client.companyUrl) {
                     const a = document.createElement('a');
                     const cleanBase = baseUrl.replace(/\/+$/, '');
                     const cleanPath = client.companyUrl.replace(/^\/+/, '');
                     a.href = client.companyUrl.startsWith('http') ? client.companyUrl : `${cleanBase}/${cleanPath}`;
                     a.target = '_blank';
-                    a.textContent = '🏢';
+                    a.innerHTML = getIcon('building', 15);
                     a.title = 'Открыть компанию';
                     a.className = 'table-link-icon';
                     td.appendChild(a);
-                }
-                else if (col.formatter) {
+                } else if (col.formatter) {
                     const result = col.formatter(client);
                     if (result instanceof HTMLElement) {
                         td.appendChild(result);
                     } else {
-                        td.textContent = result;
+                        td.innerHTML = result;
                     }
                 } else {
                     const value = client[col.key as keyof Client];
@@ -281,22 +380,15 @@ export function renderTable(container: HTMLElement): void {
         }
 
         const visibleCols = COLUMNS.filter((c) => c.visible);
-
-        // Заголовки
-        const headers = visibleCols.map(c => `"${c.label}"`).join(';');
-
-        // Массив для строк
+        const headers = visibleCols.map((c) => `"${c.label}"`).join(';');
         const rows: string[] = [];
 
-        // Проходимся по каждому клиенту
-        filteredClients.forEach(client => {
+        filteredClients.forEach((client) => {
             const rowData: string[] = [];
 
-            // Проходимся по каждой видимой колонке
-            visibleCols.forEach(col => {
+            visibleCols.forEach((col) => {
                 let val = '';
 
-                // Для ссылок выгружаем полный URL, а не иконку
                 if (col.key === 'leadUrl' && client.leadUrl) {
                     const cleanBase = baseUrl.replace(/\/+$/, '');
                     const cleanPath = client.leadUrl.replace(/^\/+/, '');
@@ -305,10 +397,18 @@ export function renderTable(container: HTMLElement): void {
                     const cleanBase = baseUrl.replace(/\/+$/, '');
                     const cleanPath = client.companyUrl.replace(/^\/+/, '');
                     val = client.companyUrl.startsWith('http') ? client.companyUrl : `${cleanBase}/${cleanPath}`;
+                } else if (col.key === 'status') {
+                    const cfg = STATUS_CONFIG[client.status];
+                    val = cfg ? `${cfg.emoji} ${cfg.label}` : client.status;
+                } else if (col.key === 'aiRecommendedStatus') {
+                    if (client.aiRecommendedStatus) {
+                        const cfg = STATUS_CONFIG[client.aiRecommendedStatus];
+                        val = cfg ? `${cfg.emoji} ${cfg.label}` : client.aiRecommendedStatus;
+                    }
                 } else if (col.formatter) {
                     const res = col.formatter(client);
                     if (typeof res === 'string') {
-                        val = res;
+                        val = res.replace(/<[^>]*>/g, '').trim();
                     } else if (res instanceof HTMLElement) {
                         val = res.textContent || '';
                     }
@@ -317,16 +417,13 @@ export function renderTable(container: HTMLElement): void {
                     val = v == null ? '' : String(v);
                 }
 
-                // Очищаем от переносов строк и экранируем кавычки
                 val = val.replace(/\n/g, ' ').replace(/"/g, '""');
                 rowData.push(`"${val}"`);
             });
 
-            // Собираем строку через точку с запятой
             rows.push(rowData.join(';'));
         });
 
-        // \uFEFF — BOM-маркер для корректного открытия UTF-8 в Excel
         const csvContent = '\uFEFF' + [headers, ...rows].join('\r\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
 
@@ -347,7 +444,6 @@ export function renderTable(container: HTMLElement): void {
     };
 
     searchInput.addEventListener('input', updateTable);
-    statusFilter.addEventListener('change', updateTable);
 
     void load();
 }

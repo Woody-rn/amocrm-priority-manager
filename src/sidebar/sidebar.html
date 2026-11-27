@@ -12,7 +12,9 @@
     <!-- Фильтры и поиск -->
     <section class="sidebar-section" id="section-filters">
         <div class="sidebar-section__header" data-target="filters-content">
-            <h2 class="sidebar-section__title">🔍 Фильтры</h2>
+            <h2 class="sidebar-section__title" style="display: flex; align-items: center; gap: 6px;">
+                <span data-icon="search" data-icon-size="14"></span> Фильтры
+            </h2>
             <button class="sidebar-section__toggle">▼</button>
         </div>
         <div id="filters-content" class="sidebar-section__content">
@@ -22,7 +24,9 @@
 
     <!-- Клиенты -->
     <section class="sidebar-section sidebar-section--grow">
-        <h2 class="sidebar-section__title">👥 Клиенты</h2>
+        <h2 class="sidebar-section__title" style="display: flex; align-items: center; gap: 6px;">
+            <span data-icon="users" data-icon-size="14"></span> Клиенты
+        </h2>
         <div id="clientsList" class="clients-list"></div>
     </section>
 </div>

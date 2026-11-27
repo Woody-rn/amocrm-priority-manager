@@ -7,7 +7,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     new: {
         label: 'Новый',
         fullLabel: 'Новый',
-        icon: '✨',
+        icon: 'statusNew',
+        emoji: '✨',
         color: '#e91e63',
         className: 'priority-new',
         group: 'active',
@@ -17,7 +18,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     hot: {
         label: 'Горячий',
         fullLabel: 'Горячий',
-        icon: '🔥',
+        icon: 'statusHot',
+        emoji: '🔥',
         color: '#4caf50',
         className: 'priority-hot',
         group: 'active',
@@ -27,7 +29,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     warm: {
         label: 'Тёплый',
         fullLabel: 'Тёплый',
-        icon: '🤔',
+        icon: 'statusWarm',
+        emoji: '🤔',
         color: '#ffeb3b',
         className: 'priority-warm',
         group: 'active',
@@ -39,7 +42,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     active: {
         label: 'Действующий',
         fullLabel: 'Действующий',
-        icon: '⭐',
+        icon: 'statusActive',
+        emoji: '⭐',
         color: '#9c27b0',
         className: 'priority-active',
         group: 'current',
@@ -49,7 +53,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     renewal: {
         label: 'Продление',
         fullLabel: 'Продление',
-        icon: '🔄',
+        icon: 'statusRenewal',
+        emoji: '🔄',
         color: '#009688',
         className: 'priority-renewal',
         group: 'current',
@@ -61,8 +66,9 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     cold_competitor_software: {
         label: 'Конкурент ПО',
         fullLabel: 'Конкурент ПО (Холодный)',
-        icon: '⚔️',
-        color: '#5b8add', // <-- Чистый стальной синий
+        icon: 'statusColdSoftware',
+        emoji: '⚔️',
+        color: '#5b8add',
         className: 'priority-cold',
         group: 'cold',
         description: 'Пользуется аналогичным ПО (Гарант / КонсультантПлюс)',
@@ -71,7 +77,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     cold_competitor_dealer: {
         label: 'Конкурент-дилер',
         fullLabel: 'Конкурент-дилер (Холодный)',
-        icon: '🏷️',
+        icon: 'statusColdDealer',
+        emoji: '🏷️',
         color: '#5b8add',
         className: 'priority-cold-dealer',
         group: 'cold',
@@ -81,7 +88,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     cold_refusal_demo: {
         label: 'После демо/теста',
         fullLabel: 'Отказ после демо/теста (Холодный)',
-        icon: '📉',
+        icon: 'statusColdDemo',
+        emoji: '📉',
         color: '#5b8add',
         className: 'priority-cold',
         group: 'cold',
@@ -91,7 +99,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     cold_refusal_start: {
         label: 'На старте',
         fullLabel: 'Отказ на старте (Холодный)',
-        icon: '🥶',
+        icon: 'statusColdStart',
+        emoji: '🥶',
         color: '#5b8add',
         className: 'priority-cold',
         group: 'cold',
@@ -101,7 +110,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     passive: {
         label: 'Пассивный интерес',
         fullLabel: 'Пассивный интерес (Холодный)',
-        icon: '🐢',
+        icon: 'statusPassive',
+        emoji: '🐢',
         color: '#5b8add',
         className: 'priority-passive',
         group: 'cold',
@@ -113,7 +123,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     unclear: {
         label: 'На уточнении',
         fullLabel: 'На уточнении',
-        icon: '❓',
+        icon: 'statusUnclear',
+        emoji: '❓',
         color: '#e0e0e0',
         className: 'priority-unclear',
         group: 'archive',
@@ -123,7 +134,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     dead: {
         label: 'Нет связи',
         fullLabel: 'Нет связи',
-        icon: '📵',
+        icon: 'statusDead',
+        emoji: '📵',
         color: '#757575',
         className: 'priority-dead',
         group: 'archive',
@@ -133,7 +145,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     not_target: {
         label: 'Нецелевой',
         fullLabel: 'Нецелевой',
-        icon: '🚫',
+        icon: 'statusNotTarget',
+        emoji: '🚫',
         color: '#757575',
         className: 'priority-not-target',
         group: 'archive',
@@ -145,7 +158,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     wild: {
         label: 'Wild',
         fullLabel: 'Wild',
-        icon: '🍒',
+        icon: 'statusWild',
+        emoji: '🍒',
         color: '#81d4fa',
         className: 'priority-wild',
         group: 'wild',
@@ -155,7 +169,8 @@ export const STATUS_CONFIG: Record<ClientStatus, StatusConfig> = {
     unknown: {
         label: 'Неизвестно',
         fullLabel: 'Неизвестный статус',
-        icon: '❓',
+        icon: 'statusUnknown',
+        emoji: '❓',
         color: '#9e9e9e',
         className: 'priority-unknown',
         group: 'wild',
@@ -169,7 +184,6 @@ export const STATUS_ORDER: ClientStatus[] = [
     'active', 'renewal',
     'cold_competitor_software', 'cold_competitor_dealer', 'cold_refusal_demo', 'cold_refusal_start', 'passive',
     'unclear', 'dead', 'not_target'
-    // wild и unknown не включаем, они не для выбора
 ];
 
 export const GROUP_ORDER: StatusGroup[] = [
