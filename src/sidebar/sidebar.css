@@ -408,9 +408,14 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
+    background: color-mix(in srgb, var(--bg-card, #ffffff) 88%, transparent);
+    backdrop-filter: blur(3px);
+    border: 1px solid rgba(244, 67, 54, 0.35);
+    box-sizing: border-box;
     opacity: 0;
     pointer-events: none;
-    z-index: 0;
+    z-index: 10;
+    transition: opacity 0.15s ease;
 }
 
 .client-item__delete-progress {
@@ -420,19 +425,19 @@ body {
     height: 100%;
     width: 0%;
     background-color: var(--danger-color, #f44336);
-    opacity: 0.15;
+    opacity: 0.18;
 }
 
 .client-item__delete-text {
     position: relative;
-    z-index: 1;
-    color: var(--danger-color, #f44336);
-    font-weight: bold;
+    z-index: 11;
+    color: var(--danger-color, #d32f2f);
+    font-weight: 700;
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 1px;
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity 0.15s ease;
 }
 
 .client-item--deleting .client-item__delete-overlay {

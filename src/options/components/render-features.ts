@@ -12,11 +12,15 @@ export function renderFeatures(container: HTMLElement): void {
     instructionsSection.className = 'help-section';
 
     const steps = ['step1', 'step2', 'step3', 'step4', 'step5'];
-    const instructionsList = steps.map(step => `<li>${t(step)}</li>`).join('');
+    const instructionsList = steps.map((step) => `<li>${t(step)}</li>`).join('');
+    const deleteInstruction =
+        '<li><strong>Удаление сделки из списка:</strong> в боковой панели зажмите и удерживайте карточку клиента левой кнопкой мыши (около 1.2 сек.) до заполнения красного индикатора «Удаление...».</li>';
+
     instructionsSection.innerHTML = `
         <h2>${t('helpInstructions')}</h2>
         <ol class="help-instructions">
             ${instructionsList}
+            ${deleteInstruction}
         </ol>
     `;
     container.appendChild(instructionsSection);
