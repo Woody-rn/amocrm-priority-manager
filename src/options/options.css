@@ -221,17 +221,27 @@ body {
     color: var(--text-main, #333);
     cursor: pointer;
     font-size: 14px;
+    font-weight: 500;
     font-family: inherit;
-    transition: all 0.2s;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     text-decoration: none;
+    user-select: none;
 }
 
-.btn:hover {
-    background: var(--bg-hover, #f5f5f5);
+.btn:hover:not(.btn-primary):not(.btn-danger) {
+    background: var(--bg-hover, #f0f2f5);
+    border-color: color-mix(in srgb, var(--primary-color, #2196f3) 45%, var(--border-color, #ddd));
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.btn:active {
+    transform: translateY(0);
+    box-shadow: none;
 }
 
 .btn-primary {
@@ -241,7 +251,15 @@ body {
 }
 
 .btn-primary:hover {
-    filter: brightness(0.9);
+    background: color-mix(in srgb, var(--primary-color, #2196f3) 84%, #000000);
+    border-color: color-mix(in srgb, var(--primary-color, #2196f3) 84%, #000000);
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(33, 150, 243, 0.35);
+}
+
+.btn-primary:active {
+    background: color-mix(in srgb, var(--primary-color, #2196f3) 76%, #000000);
 }
 
 .btn-danger {
@@ -251,7 +269,15 @@ body {
 }
 
 .btn-danger:hover {
-    filter: brightness(0.9);
+    background: color-mix(in srgb, var(--danger-color, #f44336) 84%, #000000);
+    border-color: color-mix(in srgb, var(--danger-color, #f44336) 84%, #000000);
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(244, 67, 54, 0.35);
+}
+
+.btn-danger:active {
+    background: color-mix(in srgb, var(--danger-color, #f44336) 76%, #000000);
 }
 
 .options-actions {
