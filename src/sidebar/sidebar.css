@@ -81,8 +81,14 @@ body {
 }
 
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* ====FILTERS================================================ */
@@ -129,12 +135,12 @@ body {
 .filters-groups {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
 }
 
 .filters-group {
     border-bottom: 1px solid var(--border-color, #f0f0f0);
-    padding: 4px 0;
+    padding: 2px 0;
 }
 
 .filters-group:last-child {
@@ -144,56 +150,98 @@ body {
 .filters-group__header {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    padding: 6px 6px;
+    border-radius: 6px;
     font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+
+.filters-group__header:hover {
+    background: var(--bg-hover, #f4f6f8);
 }
 
 .filters-group__checkbox,
 .filters-group__item-checkbox {
     cursor: pointer;
-    accent-color: #8c8c8c;
+    accent-color: var(--primary-color, #2196f3);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    flex-shrink: 0;
 }
 
 .filters-group__label {
     flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
     font-weight: 500;
     color: var(--text-main, #333);
+}
+
+.filters-group__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.filters-group__count {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted, #666);
+    background: var(--bg-body, #eef1f5);
+    padding: 1px 6px;
+    border-radius: 10px;
+    line-height: 1.4;
 }
 
 .filters-group__expand {
     background: none;
     border: none;
     cursor: pointer;
-    color: var(--text-muted, #666);
-    font-size: 10px;
-    padding: 2px 4px;
+    color: var(--text-muted, #888);
+    padding: 2px;
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: transform 0.2s ease, color 0.15s ease;
+    pointer-events: none;
+}
+
+.filters-group__header:hover .filters-group__expand {
+    color: var(--text-main, #333);
+}
+
+.filters-group.is-expanded .filters-group__expand {
+    transform: rotate(90deg);
 }
 
 .filters-group__items {
-    padding-left: 20px;
-    margin-top: 4px;
+    padding: 2px 0 6px 22px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
 }
 
 .filters-group__item {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 3px 4px;
+    gap: 8px;
+    padding: 5px 8px;
     font-size: 12px;
     cursor: pointer;
     user-select: none;
     color: var(--text-main, #333);
-    border-radius: 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
 }
 
 .filters-group__item:hover {
-    background: var(--bg-hover, #f5f5f5);
+    background: var(--bg-hover, #f4f6f8);
 }
 
 .filters-group__item-icon {
@@ -205,28 +253,35 @@ body {
 
 .filters-group__item-name {
     flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .filters-group__item-count {
+    font-size: 11px;
     font-weight: 600;
-    color: var(--text-light, #999);
+    color: var(--text-light, #888);
 }
 
 .filters-reset {
-    margin-top: 12px;
+    margin-top: 10px;
     width: 100%;
-    padding: 6px;
-    background: var(--bg-hover, #f0f0f0);
-    border: 1px solid var(--border-color, #ddd);
+    padding: 7px 10px;
+    background: var(--bg-hover, #f4f6f8);
+    border: 1px solid var(--border-color, #e0e4e8);
     border-radius: 6px;
     cursor: pointer;
     font-size: 12px;
-    color: var(--text-muted, #666);
+    font-weight: 500;
+    color: var(--text-muted, #555);
     font-family: inherit;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .filters-reset:hover {
-    background: var(--border-color, #e8e8e8);
+    background: var(--border-color, #e6e9ed);
+    color: var(--text-main, #222);
 }
 
 /* ====CLIENTS================================================ */
@@ -453,8 +508,12 @@ body {
 }
 
 @keyframes progress-fill {
-    from { width: 0%; }
-    to { width: 100%; }
+    from {
+        width: 0%;
+    }
+    to {
+        width: 100%;
+    }
 }
 
 /* ====HIGHLIGHT============================================== */

@@ -1,5 +1,4 @@
-import type { Client, ClientStatus } from '../shared/types';
-import type { StatusGroup } from '../shared/types';
+import type { Client, ClientStatus, StatusGroup } from '../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER, GROUP_LABELS, GROUP_ORDER } from '../shared/statuses';
 import { getIcon, getStatusIconBox } from '../shared/icons';
 
@@ -47,6 +46,7 @@ export class FiltersController {
         searchInput.value = this.state.searchQuery;
 
         const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
         clearBtn.className = 'filters-search__clear';
         clearBtn.innerHTML = getIcon('close', 12);
         clearBtn.style.display = this.state.searchQuery ? 'flex' : 'none';
@@ -80,8 +80,10 @@ export class FiltersController {
 
             if (groupStatuses.length === 0) return;
 
+            const isExpanded = this.state.expandedGroups.has(group);
+
             const groupDiv = document.createElement('div');
-            groupDiv.className = 'filters-group';
+            groupDiv.className = `filters-group ${isExpanded ? 'is-expanded' : ''}`;
 
             const header = document.createElement('div');
             header.className = 'filters-group__header';
@@ -90,9 +92,13 @@ export class FiltersController {
             checkbox.type = 'checkbox';
             checkbox.className = 'filters-group__checkbox';
 
-            checkbox.checked = groupStatuses.every((s) =>
-                this.state.selectedStatuses.has(s)
-            );
+            const selectedCount = groupStatuses.filter((s) => this.state.selectedStatuses.has(s)).length;
+            checkbox.checked = selectedCount === groupStatuses.length;
+            checkbox.indeterminate = selectedCount > 0 && selectedCount < groupStatuses.length;
+
+            checkbox.addEventListener('click', (e) => {
+                e.stopPropagation();
+            });
 
             checkbox.addEventListener('change', () => {
                 if (checkbox.checked) {
@@ -110,12 +116,15 @@ export class FiltersController {
                 groupStatuses.includes(c.status)
             ).length;
 
-            label.textContent = `${GROUP_LABELS[group]} (${groupCount})`;
+            label.innerHTML = `
+                <span class="filters-group__title">${GROUP_LABELS[group]}</span>
+                <span class="filters-group__count">${groupCount}</span>
+            `;
 
             const expandBtn = document.createElement('button');
+            expandBtn.type = 'button';
             expandBtn.className = 'filters-group__expand';
-            const isExpanded = this.state.expandedGroups.has(group);
-            expandBtn.innerHTML = isExpanded ? getIcon('chevronDown', 13) : getIcon('chevronRight', 13);
+            expandBtn.innerHTML = getIcon('chevronRight', 14);
 
             header.appendChild(checkbox);
             header.appendChild(label);
@@ -124,7 +133,7 @@ export class FiltersController {
 
             const items = document.createElement('div');
             items.className = 'filters-group__items';
-            items.style.display = isExpanded ? 'block' : 'none';
+            items.style.display = isExpanded ? 'flex' : 'none';
 
             groupStatuses.forEach((status) => {
                 const config = STATUS_CONFIG[status];
@@ -147,7 +156,7 @@ export class FiltersController {
 
                 const icon = document.createElement('span');
                 icon.className = 'filters-group__item-icon';
-                icon.innerHTML = getStatusIconBox(config, 18, 12);
+                icon.innerHTML = getStatusIconBox(config, 18, 11);
 
                 const name = document.createElement('span');
                 name.className = 'filters-group__item-name';
@@ -166,19 +175,23 @@ export class FiltersController {
                 items.appendChild(row);
             });
 
-            expandBtn.addEventListener('click', (e) => {
+            // Клик по всей строке заголовка (слову, пустому месту или стрелке) раскрывает/сворачивает группу
+            header.addEventListener('click', (e) => {
+                if ((e.target as HTMLElement).closest('.filters-group__checkbox')) return;
+
                 e.preventDefault();
                 e.stopPropagation();
 
                 const currentlyExpanded = this.state.expandedGroups.has(group);
                 if (currentlyExpanded) {
                     this.state.expandedGroups.delete(group);
+                    groupDiv.classList.remove('is-expanded');
+                    items.style.display = 'none';
                 } else {
                     this.state.expandedGroups.add(group);
+                    groupDiv.classList.add('is-expanded');
+                    items.style.display = 'flex';
                 }
-
-                expandBtn.innerHTML = currentlyExpanded ? getIcon('chevronRight', 13) : getIcon('chevronDown', 13);
-                items.style.display = currentlyExpanded ? 'none' : 'block';
 
                 this.callbacks.onChange(this.state, false);
             });
@@ -191,6 +204,7 @@ export class FiltersController {
 
         // ====СБРОС=========================================
         const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
         resetBtn.className = 'filters-reset';
         resetBtn.textContent = 'Сбросить фильтры';
         resetBtn.addEventListener('click', () => {
