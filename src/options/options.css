@@ -1110,37 +1110,53 @@ body {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
 /* ====PROFILE GROUPS & COLLAPSIBLE GROUP TOOLS============== */
 .profile-groups-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 18px;
+    margin-top: 6px;
 }
+
 .profile-group-card {
-    padding: 12px 14px;
+    position: relative;
+    padding: 18px 14px 12px;
     border-radius: 10px;
     border: 1px solid var(--border-color, #e5e7eb);
     background: var(--bg-card, #fff);
 }
+
 .profile-group-header {
+    position: absolute;
+    top: -13px;
+    left: 12px;
+    right: 12px;
+    height: 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 26px;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border-color, #f0f0f0);
+    pointer-events: none;
 }
+
 .profile-group-title {
     font-size: 13px;
     font-weight: 700;
     color: var(--text-main, #333);
+    background: var(--bg-card, #fff);
+    padding: 0 8px;
+    line-height: 24px;
+    pointer-events: auto;
 }
+
 .profile-group-tools-wrapper {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    background: var(--bg-card, #fff);
+    padding: 0 6px;
+    pointer-events: auto;
 }
 .profile-group-drawer {
     display: inline-flex;
@@ -1235,15 +1251,15 @@ body {
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 6px 8px;
+    padding: 5px 8px;
     border-radius: 8px;
-    border: 1px solid var(--border-color, #eee);
-    background: var(--bg-body, #fafafa);
-    transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    border: 1px solid transparent;
+    background: transparent;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
 }
+
 .profile-status-row:hover {
-    border-color: color-mix(in srgb, var(--primary-color, #2196f3) 40%, var(--border-color, #ddd));
-    background: var(--bg-hover, #f2f4f7);
+    background: var(--bg-hover, #f4f6f8);
 }
 .profile-status-row.is-disabled {
     opacity: 0.55;
