@@ -1,4 +1,4 @@
-import type { Client, ClientStatus } from '../shared/types';
+import type { Client, ClientStatus, StatusConfig } from '../shared/types';
 import { STATUS_CONFIG } from '../shared/statuses';
 import { getIcon, hexToRgba, isLightHexColor } from '../shared/icons';
 
@@ -11,8 +11,14 @@ export class Highlighter {
     private readonly COUNT_BADGE_CLASS = 'priority-deal-count';
     private readonly BADGES_WRAPPER_CLASS = 'priority-badges-wrapper';
 
+    private statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG;
+
     // Прозрачность заливки строки по умолчанию (в будущем легко подтянется из настроек)
     private highlightOpacity = 0.15;
+
+    setStatusConfig(config: Record<ClientStatus, StatusConfig>): void {
+        this.statusConfig = config;
+    }
 
     setHighlightOpacity(opacity: number): void {
         this.highlightOpacity = Math.max(0, Math.min(1, opacity));
@@ -27,10 +33,10 @@ export class Highlighter {
     ): void {
         this.clear(element);
 
-        const config = STATUS_CONFIG[status];
+        const config = this.statusConfig[status];
         element.classList.add(this.BASE_CLASS, config.className);
 
-        // Динамический цвет заливки из единого центра STATUS_CONFIG
+        // Динамический цвет заливки из актуального конфига статусов
         const alpha = status === 'unclear'
             ? Math.min(0.6, this.highlightOpacity * 2.5)
             : status === 'wild'
@@ -85,7 +91,7 @@ export class Highlighter {
     // ====BADGES===============================================
 
     private applyBadgeColors(badge: HTMLElement, status: ClientStatus): void {
-        const config = STATUS_CONFIG[status];
+        const config = this.statusConfig[status];
         const isLight = isLightHexColor(config.color);
 
         badge.style.setProperty('background-color', config.color, 'important');
@@ -101,7 +107,7 @@ export class Highlighter {
     }
 
     private addFixedBadgeWithCount(element: HTMLElement, status: ClientStatus, client: Client | null, count: number): void {
-        const config = STATUS_CONFIG[status];
+        const config = this.statusConfig[status];
         const parent = element.parentElement;
         if (!parent) return;
 
@@ -128,7 +134,7 @@ export class Highlighter {
     }
 
     private addInlineBadge(element: HTMLElement, status: ClientStatus, client: Client | null): void {
-        const config = STATUS_CONFIG[status];
+        const config = this.statusConfig[status];
         const badge = document.createElement('span');
 
         badge.className = this.BADGE_CLASS;
@@ -143,7 +149,7 @@ export class Highlighter {
         if (!client || !client.aiRecommendedStatus) return;
         if (client.aiRecommendedStatus === currentStatus) return;
 
-        const aiConfig = STATUS_CONFIG[client.aiRecommendedStatus];
+        const aiConfig = this.statusConfig[client.aiRecommendedStatus];
 
         const separator = document.createElement('span');
         separator.className = 'priority-badge-ai-separator';

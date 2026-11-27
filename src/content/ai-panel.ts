@@ -1,4 +1,4 @@
-import type { Client, ClientStatus } from '../shared/types';
+import type { Client, ClientStatus, StatusConfig } from '../shared/types';
 import { AiMockServer } from '../shared/ai/mock-server';
 import { StorageService } from '../shared/storage';
 import { STATUS_CONFIG } from '../shared/statuses';
@@ -7,11 +7,19 @@ import { getIcon } from '../shared/icons';
 export class AiPanel {
     private aiServer = new AiMockServer();
     private storage = new StorageService();
+    private statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG;
 
     private handleElement: HTMLElement | null = null;
     private panelElement: HTMLElement | null = null;
     private currentLeadId: string | null = null;
     private currentClient: Client | null = null;
+
+    public setStatusConfig(config: Record<ClientStatus, StatusConfig>): void {
+        this.statusConfig = config;
+        if (this.panelElement && this.currentClient && this.currentClient.aiLastAnalyzedAt) {
+            this.renderResult(this.currentClient);
+        }
+    }
 
     public createHandle(leadId: string): void {
         if (this.handleElement) {
@@ -146,7 +154,7 @@ export class AiPanel {
         const content = this.panelElement?.querySelector('.ai-panel__content');
         if (!content || !client.aiRecommendedStatus) return;
 
-        const statusConfig = STATUS_CONFIG[client.aiRecommendedStatus];
+        const statusConfig = this.statusConfig[client.aiRecommendedStatus];
         const date = client.aiLastAnalyzedAt ? new Date(client.aiLastAnalyzedAt).toLocaleString('ru-RU') : '';
         const statusIconHtml = statusConfig ? getIcon(statusConfig.icon, 13) : '';
 

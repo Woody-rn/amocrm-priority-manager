@@ -33,6 +33,9 @@ export interface StatusConfig {
     savable: boolean;
 }
 
+export type StatusColorOverrides = Partial<Record<ClientStatus, string>>;
+export type StatusConfigMap = Record<ClientStatus, StatusConfig>;
+
 // ====КЛИЕНТ=================================================
 
 export interface Client {

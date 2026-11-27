@@ -25,6 +25,7 @@ import {
     LogOut,
     PhoneOff,
     RefreshCw,
+    RotateCcw,
     Save,
     Search,
     Settings,
@@ -74,6 +75,7 @@ const ICONS = {
     columns: SlidersHorizontal,
     info: Info,
     save: Save,
+    reset: RotateCcw,
     warning: AlertTriangle,
     close: X,
     chevronDown: ChevronDown,
@@ -154,11 +156,20 @@ export function isLightHexColor(hex: string): boolean {
     return luminance > 0.72;
 }
 
+function darkenHexColor(hex: string, factor: number): string {
+    const clean = hex.replace('#', '').trim();
+    if (clean.length !== 6) return hex;
+    const r = Math.max(0, Math.min(255, Math.round(parseInt(clean.substring(0, 2), 16) * factor)));
+    const g = Math.max(0, Math.min(255, Math.round(parseInt(clean.substring(2, 4), 16) * factor)));
+    const b = Math.max(0, Math.min(255, Math.round(parseInt(clean.substring(4, 6), 16) * factor)));
+    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
 function getReadableColor(hex: string): string {
     const lower = hex.toLowerCase();
     if (lower === '#ffeb3b') return '#b58900';
     if (lower === '#e0e0e0') return '#666666';
-    if (isLightHexColor(hex)) return '#555555';
+    if (isLightHexColor(hex)) return darkenHexColor(hex, 0.55);
     return hex;
 }
 

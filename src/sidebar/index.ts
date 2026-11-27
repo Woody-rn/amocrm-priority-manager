@@ -1,8 +1,9 @@
-import type { Client, ClientStatus, StatusGroup } from '../shared/types';
+import type { Client, ClientStatus, StatusConfig, StatusGroup } from '../shared/types';
 import { STORAGE_KEYS } from '../shared/constants';
 import { StorageService } from '../shared/storage';
 import { STATUS_ORDER } from '../shared/statuses';
 import { SettingsService } from '../shared/settings';
+import { StatusConfigService, mergeStatusConfig } from '../shared/status-config.service';
 import { renderClients } from './render';
 import {
     FiltersController,
@@ -50,6 +51,7 @@ async function saveFilterState(state: FilterState): Promise<void> {
 class SidebarApp {
     private storage = new StorageService();
     private settingsService = new SettingsService();
+    private statusConfigService = new StatusConfigService();
     private collapsedStateService = new CollapsedStateService();
     private diag = new DiagnosticsService('sidebar');
     private allClients: Client[] = [];
@@ -58,6 +60,7 @@ class SidebarApp {
     private filtersController: FiltersController | null = null;
     private baseUrl: string = '';
     private allowedStatuses: string[] = [];
+    private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
 
     async init(): Promise<void> {
         this.diag.log('Sidebar init started');
@@ -66,6 +69,8 @@ class SidebarApp {
         const settings = await this.settingsService.getSettings();
         this.baseUrl = settings.baseUrl;
         this.diag.setEnabled(settings.diagnosticsEnabled);
+
+        this.statusConfig = await this.statusConfigService.getConfig();
 
         // Загружаем профиль статусов
         const profileRes = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
@@ -109,7 +114,8 @@ class SidebarApp {
             {
                 onStatusChange: (id, status) => this.handleStatusChange(id, status),
                 onDelete: (id) => this.handleDelete(id)
-            }
+            },
+            this.statusConfig
         );
     }
 
@@ -132,7 +138,8 @@ class SidebarApp {
                     }
                 }
             },
-            this.allowedStatuses
+            this.allowedStatuses,
+            this.statusConfig
         );
 
         this.filtersController.render(this.allClients);
@@ -191,6 +198,14 @@ class SidebarApp {
                 void this.settingsService.getSettings().then(settings => {
                     this.diag.setEnabled(settings.diagnosticsEnabled);
                 });
+            }
+
+            if (changes[STORAGE_KEYS.customStatusColors]) {
+                this.statusConfig = mergeStatusConfig(changes[STORAGE_KEYS.customStatusColors].newValue);
+                if (this.filtersController) {
+                    this.setupFilters();
+                }
+                this.renderClientsList();
             }
 
             if (changes[STORAGE_KEYS.highlightedStatuses]) {

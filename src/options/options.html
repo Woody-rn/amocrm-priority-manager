@@ -53,7 +53,7 @@
                     <div class="settings-grid-2">
                         <div class="options-field">
                             <label for="baseUrlInput">Базовый домен amoCRM</label>
-                            <input type="text" id="baseUrlInput" placeholder="https://mycompany.amocrm.ru">
+                            <input type="text" id="baseUrlInput" placeholder="https://amocrm.ru">
                             <small>Используется для формирования ссылок на сделки.</small>
                         </div>
                         <div class="options-field">
@@ -70,16 +70,21 @@
 
                 <!-- Блок 2: Мой профиль статусов -->
                 <div class="options-card">
-                    <h2>Мой профиль статусов</h2>
+                    <h2>Мой профиль и цвета статусов</h2>
                     <p style="font-size: 13px; color: var(--text-muted, #666); margin-top: 0;">
-                        Выберите статусы, с которыми вы работаете. Остальные будут скрыты из интерфейса amoCRM (из быстрой панели, фильтров и подсветки).
+                        Выберите статусы, с которыми вы работаете, и настройте их цвета. Скрытые статусы не отображаются в интерфейсе amoCRM.
                     </p>
-                    <div id="profileStatusesContainer" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;">
-                        <!-- Сюда JS вставит чекбоксы -->
+                    <div id="profileStatusesContainer" class="profile-statuses-grid">
+                        <!-- Сюда JS вставит строки статусов с чекбоксами и выбором цвета -->
                     </div>
-                    <button id="saveProfileBtn" class="btn btn-primary">
-                        <span data-icon="save" data-icon-size="15"></span> Сохранить профиль
-                    </button>
+                    <div class="options-actions">
+                        <button id="saveProfileBtn" class="btn btn-primary">
+                            <span data-icon="save" data-icon-size="15"></span> Сохранить профиль
+                        </button>
+                        <button id="resetAllColorsBtn" class="btn" type="button">
+                            <span data-icon="reset" data-icon-size="14"></span> Сбросить все цвета
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Блок 3: Яндекс.Диск -->
@@ -87,7 +92,7 @@
                     <h2>Синхронизация с Яндекс.Диском</h2>
                     <div class="cloud-controls">
                         <button id="cloudConnectBtn" class="btn">Подключить</button>
-                        <a id="cloudOpenBtn" href="https://disk.yandex.ru/client/disk/amo-backups" target="_blank" class="btn is-hidden">🌐 Открыть Диск</a>
+                        <a id="cloudOpenBtn" href="https://yandex.ru" target="_blank" class="btn is-hidden">🌐 Открыть Диск</a>
                         <button id="cloudDisconnectBtn" class="btn btn-danger is-hidden">Отключить</button>
                         <button id="cloudUploadBtn" class="btn btn-primary" disabled>Сохранить в облако</button>
                     </div>

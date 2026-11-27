@@ -1,4 +1,4 @@
-import type { Client, ClientStatus } from '../shared/types';
+import type { Client, ClientStatus, StatusConfig } from '../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER } from '../shared/statuses';
 import { getIcon, getStatusIconBox } from '../shared/icons';
 
@@ -22,7 +22,8 @@ export function renderClients(
     clients: Client[],
     searchQuery: string,
     baseUrl: string,
-    callbacks: ClientCallbacks
+    callbacks: ClientCallbacks,
+    statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG
 ): void {
     if (!globalListenersBound) {
         document.addEventListener('click', (e) => {
@@ -51,7 +52,7 @@ export function renderClients(
     );
 
     sorted.forEach((client) => {
-        container.appendChild(renderClientItem(client, searchQuery, baseUrl, callbacks));
+        container.appendChild(renderClientItem(client, searchQuery, baseUrl, callbacks, statusConfig));
     });
 }
 
@@ -61,9 +62,10 @@ function renderClientItem(
     client: Client,
     searchQuery: string,
     baseUrl: string,
-    callbacks: ClientCallbacks
+    callbacks: ClientCallbacks,
+    statusConfig: Record<ClientStatus, StatusConfig>
 ): HTMLElement {
-    const config = STATUS_CONFIG[client.status];
+    const config = statusConfig[client.status] || STATUS_CONFIG[client.status];
 
     const item = document.createElement('div');
     item.className = 'client-item';
@@ -113,7 +115,7 @@ function renderClientItem(
     item.appendChild(nameWrapper);
 
     // 3. Кастомный селект статуса с SVG-иконками из единого центра
-    const dropdown = createCustomStatusSelect(client, callbacks.onStatusChange);
+    const dropdown = createCustomStatusSelect(client, callbacks.onStatusChange, statusConfig);
     item.appendChild(dropdown);
 
     // ==== ЛОГИКА УДЕРЖАНИЯ ДЛЯ УДАЛЕНИЯ ====
@@ -169,9 +171,10 @@ function renderClientItem(
 
 function createCustomStatusSelect(
     client: Client,
-    onStatusChange: (id: string, status: ClientStatus) => void
+    onStatusChange: (id: string, status: ClientStatus) => void,
+    statusConfig: Record<ClientStatus, StatusConfig>
 ): HTMLElement {
-    const currentConfig = STATUS_CONFIG[client.status];
+    const currentConfig = statusConfig[client.status] || STATUS_CONFIG[client.status];
 
     const wrapper = document.createElement('div');
     wrapper.className = 'custom-status-select';
@@ -190,7 +193,7 @@ function createCustomStatusSelect(
     menu.className = 'custom-status-select__menu';
 
     STATUS_ORDER.forEach((status) => {
-        const cfg = STATUS_CONFIG[status];
+        const cfg = statusConfig[status] || STATUS_CONFIG[status];
         const option = document.createElement('button');
         option.type = 'button';
         option.className = 'custom-status-select__option';

@@ -91,8 +91,14 @@ body {
 }
 
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* Карточка */
@@ -114,9 +120,11 @@ body {
 .card-danger {
     border: 1px solid rgba(244, 67, 54, 0.2);
 }
+
 .text-danger {
     color: var(--danger-color, #f44336) !important;
 }
+
 .chart-container {
     position: relative;
     height: 400px;
@@ -178,6 +186,100 @@ body {
     cursor: pointer;
     accent-color: var(--primary-color, #2196f3);
     margin: 0;
+}
+
+/* ====PROFILE STATUSES & COLORS============================== */
+.profile-statuses-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 768px) {
+    .profile-statuses-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.profile-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color, #eee);
+    background: var(--bg-body, #fafafa);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.profile-status-row:hover {
+    border-color: color-mix(in srgb, var(--primary-color, #2196f3) 40%, var(--border-color, #ddd));
+    background: var(--bg-hover, #f2f4f7);
+}
+
+.profile-status-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.profile-status-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.profile-status-color-input {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 24px;
+    border: 1px solid var(--border-color, #ccc);
+    border-radius: 6px;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.profile-status-color-input::-webkit-color-swatch-wrapper {
+    padding: 2px;
+}
+
+.profile-status-color-input::-webkit-color-swatch {
+    border: none;
+    border-radius: 4px;
+}
+
+.profile-status-reset-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 6px;
+    background: var(--bg-card, #fff);
+    color: var(--text-muted, #666);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.profile-status-reset-btn:hover {
+    color: var(--primary-color, #2196f3);
+    border-color: var(--primary-color, #2196f3);
+    background: var(--bg-hover, #f0f0f0);
+}
+
+.profile-status-reset-btn.is-invisible {
+    visibility: hidden;
+    pointer-events: none;
 }
 
 /* Сетка для двух колонок */
@@ -288,9 +390,17 @@ body {
 }
 
 /* Утилитарные классы для отступов и скрытия */
-.btn-mt-16 { margin-top: 16px; }
-.btn-mt-12 { margin-top: 12px; }
-.is-hidden { display: none !important; }
+.btn-mt-16 {
+    margin-top: 16px;
+}
+
+.btn-mt-12 {
+    margin-top: 12px;
+}
+
+.is-hidden {
+    display: none !important;
+}
 
 /* ====FOOTER================================================= */
 .options-footer {
@@ -409,7 +519,6 @@ body {
 }
 
 /* ====HELP STYLES (Парящие карточки)======================== */
-
 .help-container {
     display: flex;
     flex-direction: column;
@@ -591,11 +700,25 @@ body {
     border-left: 3px solid var(--primary-color, #2196f3);
 }
 
-.help-tech-item--success { border-left-color: #4caf50; }
-.help-tech-item--info { border-left-color: #2196f3; }
-.help-tech-item--warning { border-left-color: #ff9800; }
-.help-tech-item--danger { border-left-color: #f44336; }
-.help-tech-item--purple { border-left-color: #9c27b0; }
+.help-tech-item--success {
+    border-left-color: #4caf50;
+}
+
+.help-tech-item--info {
+    border-left-color: #2196f3;
+}
+
+.help-tech-item--warning {
+    border-left-color: #ff9800;
+}
+
+.help-tech-item--danger {
+    border-left-color: #f44336;
+}
+
+.help-tech-item--purple {
+    border-left-color: #9c27b0;
+}
 
 .help-tech-header {
     font-weight: 600;
@@ -826,7 +949,7 @@ body {
     background: var(--bg-card, #fff);
     border: 1px solid var(--border-color, #ddd);
     border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     padding: 12px;
     z-index: 100;
     display: flex;

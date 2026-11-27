@@ -1,7 +1,8 @@
-import { STATUS_CONFIG, STATUS_ORDER } from '../shared/statuses';
+import { STATUS_ORDER } from '../shared/statuses';
 import { STORAGE_KEYS } from '../shared/constants';
-import type { ClientStatus } from '../shared/types';
+import type { ClientStatus, StatusConfig } from '../shared/types';
 import { StorageService } from '../shared/storage';
+import { StatusConfigService, mergeStatusConfig } from '../shared/status-config.service';
 import { applyTheme } from '../shared/utils/theme';
 import { injectDataIcons, getStatusIconBox } from '../shared/icons';
 
@@ -9,6 +10,8 @@ import { injectDataIcons, getStatusIconBox } from '../shared/icons';
 
 class PopupApp {
     private storage = new StorageService();
+    private statusConfigService = new StatusConfigService();
+    private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
 
     // Глобальный профиль (из настроек)
     private profileStatuses: string[] = [];
@@ -20,6 +23,7 @@ class PopupApp {
         injectDataIcons();
         await applyTheme();
         this.renderVersion();
+        this.statusConfig = await this.statusConfigService.getConfig();
         await this.loadSettings();
         await this.renderDateGrouping();
         await this.renderStats();
@@ -92,7 +96,7 @@ class PopupApp {
             gridEl.className = 'popup-status-group-grid';
 
             allowedGroupStatuses.forEach((status) => {
-                const config = STATUS_CONFIG[status];
+                const config = this.statusConfig[status];
                 const count = clients.filter((c) => c.status === status).length;
                 const isChecked = this.visibleStatuses.includes(status);
 
@@ -137,7 +141,14 @@ class PopupApp {
 
     private setupStorageListener(): void {
         chrome.storage.onChanged.addListener((changes, namespace) => {
-            if (namespace === 'local' && changes[STORAGE_KEYS.highlightedStatuses]) {
+            if (namespace !== 'local') return;
+
+            if (changes[STORAGE_KEYS.customStatusColors]) {
+                this.statusConfig = mergeStatusConfig(changes[STORAGE_KEYS.customStatusColors].newValue);
+                void this.renderStats();
+            }
+
+            if (changes[STORAGE_KEYS.highlightedStatuses]) {
                 this.profileStatuses = changes[STORAGE_KEYS.highlightedStatuses].newValue || [];
                 this.visibleStatuses = [...this.profileStatuses];
                 void this.renderStats();

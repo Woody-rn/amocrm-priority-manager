@@ -1,4 +1,4 @@
-import type { Client, ClientStatus, StatusGroup } from '../shared/types';
+import type { Client, ClientStatus, StatusConfig, StatusGroup } from '../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER, GROUP_LABELS, GROUP_ORDER } from '../shared/statuses';
 import { getIcon, getStatusIconBox } from '../shared/icons';
 
@@ -20,16 +20,19 @@ export class FiltersController {
     private readonly state: FilterState;
     private readonly callbacks: FilterCallbacks;
     private readonly allowedStatuses: string[];
+    private readonly statusConfig: Record<ClientStatus, StatusConfig>;
 
     constructor(
         private readonly container: HTMLElement,
         initialState: FilterState,
         callbacks: FilterCallbacks,
-        allowedStatuses: string[] = []
+        allowedStatuses: string[] = [],
+        statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG
     ) {
         this.state = initialState;
         this.callbacks = callbacks;
         this.allowedStatuses = allowedStatuses;
+        this.statusConfig = statusConfig;
     }
 
     render(allClients: Client[]): void {
@@ -75,7 +78,7 @@ export class FiltersController {
 
         GROUP_ORDER.forEach((group) => {
             const groupStatuses = STATUS_ORDER.filter(
-                (s) => STATUS_CONFIG[s].group === group && this.allowedStatuses.includes(s)
+                (s) => this.statusConfig[s].group === group && this.allowedStatuses.includes(s)
             );
 
             if (groupStatuses.length === 0) return;
@@ -136,7 +139,7 @@ export class FiltersController {
             items.style.display = isExpanded ? 'flex' : 'none';
 
             groupStatuses.forEach((status) => {
-                const config = STATUS_CONFIG[status];
+                const config = this.statusConfig[status];
                 const row = document.createElement('label');
                 row.className = 'filters-group__item';
 

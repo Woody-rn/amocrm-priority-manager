@@ -39,6 +39,7 @@ export const STORAGE_KEYS = {
     highlightedStatuses: 'highlightedStatuses',
     quickFilterStatuses: 'quickFilterStatuses',
     groupTasksByDate: 'groupTasksByDate',
+    customStatusColors: 'customStatusColors'
 } as const;
 
 // ====SIDEBAR HANDLE (ручка "Панель")========================

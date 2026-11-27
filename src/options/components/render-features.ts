@@ -1,10 +1,13 @@
-import type { ClientStatus } from '../../shared/types';
+import type { ClientStatus, StatusConfig } from '../../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER, GROUP_LABELS, GROUP_ORDER } from '../../shared/statuses';
 import { getStatusBadge } from '../../shared/icons';
 
 const t = (key: string) => chrome.i18n.getMessage(key);
 
-export function renderFeatures(container: HTMLElement): void {
+export function renderFeatures(
+    container: HTMLElement,
+    statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG
+): void {
     container.innerHTML = '';
 
     // ====1. КАК ПОЛЬЗОВАТЬСЯ================================
@@ -66,7 +69,7 @@ export function renderFeatures(container: HTMLElement): void {
 
     // 3.1. Пользовательские статусы (по группам)
     GROUP_ORDER.forEach((group) => {
-        const groupStatuses = STATUS_ORDER.filter((s) => STATUS_CONFIG[s].group === group);
+        const groupStatuses = STATUS_ORDER.filter((s) => statusConfig[s].group === group);
         if (groupStatuses.length === 0) return;
 
         const groupDiv = document.createElement('div');
@@ -80,7 +83,7 @@ export function renderFeatures(container: HTMLElement): void {
         list.className = 'help-status-list';
 
         groupStatuses.forEach((status) => {
-            const config = STATUS_CONFIG[status];
+            const config = statusConfig[status];
 
             const item = document.createElement('div');
             item.className = 'help-status-row';
@@ -112,7 +115,7 @@ export function renderFeatures(container: HTMLElement): void {
     techList.className = 'help-status-list';
 
     (['wild', 'unknown'] as ClientStatus[]).forEach((status) => {
-        const config = STATUS_CONFIG[status];
+        const config = statusConfig[status];
 
         const item = document.createElement('div');
         item.className = 'help-status-row help-status-row--tech';

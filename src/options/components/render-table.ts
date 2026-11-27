@@ -1,82 +1,100 @@
-import type { Client, TableColumn, TableSettings } from '../../shared/types';
+import type { Client, ClientStatus, StatusConfig, TableColumn, TableSettings } from '../../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER } from '../../shared/statuses';
 import { STORAGE_KEYS } from '../../shared/constants';
 import { StorageService } from '../../shared/storage';
 import { SettingsService } from '../../shared/settings';
+import { StatusConfigService, mergeStatusConfig } from '../../shared/status-config.service';
 import { getIcon, getStatusBadge, getStatusIconBox } from '../../shared/icons';
 
 const storage = new StorageService();
 const settingsService = new SettingsService();
+const statusConfigService = new StatusConfigService();
 
 let globalOutsideClickHandler: ((e: MouseEvent) => void) | null = null;
+let globalStorageListener: ((changes: Record<string, chrome.storage.StorageChange>, namespace: string) => void) | null = null;
 
 // ====КОНФИГУРАЦИЯ КОЛОНОК===================================
 
-const COLUMNS: TableColumn[] = [
-    // Основные
-    { key: 'name', label: 'Название', visible: true, sortable: true },
-    {
-        key: 'status',
-        label: 'Статус',
-        visible: true,
-        sortable: true,
-        formatter: (c) => {
-            const cfg = STATUS_CONFIG[c.status];
-            return cfg ? getStatusBadge(cfg, { iconSize: 13, fontSize: 12 }) : c.status;
+function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>): TableColumn[] {
+    return [
+        // Основные
+        { key: 'name', label: 'Название', visible: true, sortable: true },
+        {
+            key: 'status',
+            label: 'Статус',
+            visible: true,
+            sortable: true,
+            formatter: (c) => {
+                const cfg = getStatusConfig()[c.status];
+                return cfg ? getStatusBadge(cfg, { iconSize: 13, fontSize: 12 }) : c.status;
+            }
+        },
+        { key: 'directionAndFunnel', label: 'Воронка', visible: true, sortable: true },
+
+        // Компания
+        { key: 'companyUrl', label: 'Компания', visible: true, sortable: false },
+        { key: 'parserCompanyName', label: 'Компания (парс.)', visible: true, sortable: true },
+        { key: 'originalCompanyName', label: 'Компания (ориг.)', visible: false, sortable: true },
+        { key: 'originalCompanyINN', label: 'ИНН', visible: true, sortable: true },
+
+        // Ссылки и ИИ
+        { key: 'leadUrl', label: 'Сделка', visible: true, sortable: false },
+        {
+            key: 'aiScore',
+            label: 'Оценка ИИ',
+            visible: false,
+            sortable: true,
+            formatter: (c) => (c.aiScore != null ? String(c.aiScore) : '')
+        },
+        {
+            key: 'aiRecommendedStatus',
+            label: 'Рекоменд. статус',
+            visible: false,
+            sortable: true,
+            formatter: (c) => {
+                if (!c.aiRecommendedStatus) return '';
+                const cfg = getStatusConfig()[c.aiRecommendedStatus];
+                return cfg ? getStatusBadge(cfg, { iconSize: 13, fontSize: 12 }) : c.aiRecommendedStatus;
+            }
+        },
+        { key: 'description', label: 'Описание (ИИ)', visible: false, sortable: false },
+
+        // Служебные
+        { key: 'leadId', label: 'leadId', visible: false, sortable: true },
+        {
+            key: 'createdAt',
+            label: 'Создана',
+            visible: false,
+            sortable: true,
+            formatter: (c) => new Date(c.createdAt).toLocaleDateString('ru-RU')
+        },
+        {
+            key: 'updatedAt',
+            label: 'Обновлена',
+            visible: false,
+            sortable: true,
+            formatter: (c) => new Date(c.updatedAt).toLocaleDateString('ru-RU')
         }
-    },
-    { key: 'directionAndFunnel', label: 'Воронка', visible: true, sortable: true },
+    ];
+}
 
-    // Компания
-    { key: 'companyUrl', label: 'Компания', visible: true, sortable: false },
-    { key: 'parserCompanyName', label: 'Компания (парс.)', visible: true, sortable: true },
-    { key: 'originalCompanyName', label: 'Компания (ориг.)', visible: false, sortable: true },
-    { key: 'originalCompanyINN', label: 'ИНН', visible: true, sortable: true },
-
-    // Ссылки и ИИ
-    { key: 'leadUrl', label: 'Сделка', visible: true, sortable: false },
-    {
-        key: 'aiScore',
-        label: 'Оценка ИИ',
-        visible: false,
-        sortable: true,
-        formatter: (c) => (c.aiScore != null ? String(c.aiScore) : '')
-    },
-    {
-        key: 'aiRecommendedStatus',
-        label: 'Рекоменд. статус',
-        visible: false,
-        sortable: true,
-        formatter: (c) => {
-            if (!c.aiRecommendedStatus) return '';
-            const cfg = STATUS_CONFIG[c.aiRecommendedStatus];
-            return cfg ? getStatusBadge(cfg, { iconSize: 13, fontSize: 12 }) : c.aiRecommendedStatus;
-        }
-    },
-    { key: 'description', label: 'Описание (ИИ)', visible: false, sortable: false },
-
-    // Служебные
-    { key: 'leadId', label: 'leadId', visible: false, sortable: true },
-    {
-        key: 'createdAt',
-        label: 'Создана',
-        visible: false,
-        sortable: true,
-        formatter: (c) => new Date(c.createdAt).toLocaleDateString('ru-RU')
-    },
-    {
-        key: 'updatedAt',
-        label: 'Обновлена',
-        visible: false,
-        sortable: true,
-        formatter: (c) => new Date(c.updatedAt).toLocaleDateString('ru-RU')
-    }
-];
+let activeColumns: TableColumn[] = createColumns(() => STATUS_CONFIG);
 
 // ====RENDER=================================================
 
-export function renderTable(container: HTMLElement): void {
+export function renderTable(
+    container: HTMLElement,
+    initialStatusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG
+): void {
     container.innerHTML = '';
+
+    let currentStatusConfig: Record<ClientStatus, StatusConfig> = initialStatusConfig;
+    const savedVisibility = new Map(activeColumns.map((c) => [c.key as string, c.visible]));
+    activeColumns = createColumns(() => currentStatusConfig);
+    activeColumns.forEach((c) => {
+        const vis = savedVisibility.get(c.key as string);
+        if (vis !== undefined) c.visible = vis;
+    });
 
     let baseUrl = '';
     let selectedStatus = '';
@@ -105,6 +123,19 @@ export function renderTable(container: HTMLElement): void {
     const statusMenu = document.createElement('div');
     statusMenu.className = 'table-status-filter__menu';
 
+    const updateTriggerLabel = () => {
+        const labelEl = statusTrigger.querySelector('.table-status-filter__label');
+        if (!labelEl) return;
+        if (!selectedStatus) {
+            labelEl.textContent = 'Все статусы';
+            return;
+        }
+        const cfg = currentStatusConfig[selectedStatus as ClientStatus];
+        if (cfg) {
+            labelEl.innerHTML = `${getStatusIconBox(cfg, 18, 11)} <span>${cfg.label}</span>`;
+        }
+    };
+
     const buildFilterOptions = () => {
         statusMenu.innerHTML = '';
 
@@ -115,7 +146,7 @@ export function renderTable(container: HTMLElement): void {
         allOption.addEventListener('click', (e) => {
             e.stopPropagation();
             selectedStatus = '';
-            statusTrigger.querySelector('.table-status-filter__label')!.textContent = 'Все статусы';
+            updateTriggerLabel();
             statusFilterWrapper.classList.remove('is-open');
             buildFilterOptions();
             updateTable();
@@ -123,7 +154,7 @@ export function renderTable(container: HTMLElement): void {
         statusMenu.appendChild(allOption);
 
         STATUS_ORDER.forEach((key) => {
-            const cfg = STATUS_CONFIG[key];
+            const cfg = currentStatusConfig[key];
             if (!cfg) return;
 
             const option = document.createElement('button');
@@ -133,8 +164,7 @@ export function renderTable(container: HTMLElement): void {
             option.addEventListener('click', (e) => {
                 e.stopPropagation();
                 selectedStatus = key;
-                statusTrigger.querySelector('.table-status-filter__label')!.innerHTML =
-                    `${getStatusIconBox(cfg, 18, 11)} <span>${cfg.label}</span>`;
+                updateTriggerLabel();
                 statusFilterWrapper.classList.remove('is-open');
                 buildFilterOptions();
                 updateTable();
@@ -184,7 +214,7 @@ export function renderTable(container: HTMLElement): void {
         groupDiv.appendChild(title);
 
         group.keys.forEach((key) => {
-            const col = COLUMNS.find((c) => c.key === key);
+            const col = activeColumns.find((c) => c.key === key);
             if (!col) return;
 
             const label = document.createElement('label');
@@ -299,7 +329,7 @@ export function renderTable(container: HTMLElement): void {
     const renderTableBody = () => {
         table.innerHTML = '';
 
-        const visibleCols = COLUMNS.filter((c) => c.visible);
+        const visibleCols = activeColumns.filter((c) => c.visible);
 
         // Заголовок
         const thead = document.createElement('thead');
@@ -379,7 +409,7 @@ export function renderTable(container: HTMLElement): void {
             return;
         }
 
-        const visibleCols = COLUMNS.filter((c) => c.visible);
+        const visibleCols = activeColumns.filter((c) => c.visible);
         const headers = visibleCols.map((c) => `"${c.label}"`).join(';');
         const rows: string[] = [];
 
@@ -398,11 +428,11 @@ export function renderTable(container: HTMLElement): void {
                     const cleanPath = client.companyUrl.replace(/^\/+/, '');
                     val = client.companyUrl.startsWith('http') ? client.companyUrl : `${cleanBase}/${cleanPath}`;
                 } else if (col.key === 'status') {
-                    const cfg = STATUS_CONFIG[client.status];
+                    const cfg = currentStatusConfig[client.status];
                     val = cfg ? `${cfg.emoji} ${cfg.label}` : client.status;
                 } else if (col.key === 'aiRecommendedStatus') {
                     if (client.aiRecommendedStatus) {
-                        const cfg = STATUS_CONFIG[client.aiRecommendedStatus];
+                        const cfg = currentStatusConfig[client.aiRecommendedStatus];
                         val = cfg ? `${cfg.emoji} ${cfg.label}` : client.aiRecommendedStatus;
                     }
                 } else if (col.formatter) {
@@ -435,10 +465,35 @@ export function renderTable(container: HTMLElement): void {
         setTimeout(() => URL.revokeObjectURL(url), 100);
     });
 
+    if (globalStorageListener) {
+        chrome.storage.onChanged.removeListener(globalStorageListener);
+    }
+
+    globalStorageListener = (changes, namespace) => {
+        if (namespace !== 'local') return;
+        if (changes[STORAGE_KEYS.customStatusColors]) {
+            currentStatusConfig = mergeStatusConfig(changes[STORAGE_KEYS.customStatusColors].newValue);
+            updateTriggerLabel();
+            buildFilterOptions();
+            updateTable();
+        }
+        if (changes[STORAGE_KEYS.clients]) {
+            void storage.getAllClients().then((clients) => {
+                allClients = clients;
+                updateTable();
+            });
+        }
+    };
+
+    chrome.storage.onChanged.addListener(globalStorageListener);
+
     // 4. Загрузка данных
     const load = async () => {
         const settings = await settingsService.getSettings();
         baseUrl = settings.baseUrl || '';
+        currentStatusConfig = await statusConfigService.getConfig();
+        updateTriggerLabel();
+        buildFilterOptions();
         allClients = await storage.getAllClients();
         updateTable();
     };
@@ -452,7 +507,7 @@ export function renderTable(container: HTMLElement): void {
 
 async function saveTableSettings(): Promise<void> {
     const settings: TableSettings = {
-        visibleColumns: COLUMNS.filter((c) => c.visible).map((c) => c.key as string)
+        visibleColumns: activeColumns.filter((c) => c.visible).map((c) => c.key as string)
     };
     await chrome.storage.local.set({ [STORAGE_KEYS.tableSettings]: settings });
 }
@@ -463,7 +518,7 @@ export async function loadTableSettings(): Promise<void> {
     if (!settings) return;
 
     const visible = new Set(settings.visibleColumns);
-    COLUMNS.forEach((c) => {
+    activeColumns.forEach((c) => {
         const key = c.key as string;
         if (visible.has(key)) {
             c.visible = true;

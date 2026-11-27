@@ -1,4 +1,4 @@
-import type { ClientStatus } from '../shared/types';
+import type { ClientStatus, StatusConfig } from '../shared/types';
 import { STATUS_CONFIG, GROUP_LABELS } from '../shared/statuses';
 import { PANEL_HIDE_DELAY } from '../shared/constants';
 import { getIcon, getStatusIconBox } from '../shared/icons';
@@ -12,12 +12,17 @@ export class QuickPanel {
     private coldGroupOpen = false;
     private hideTimeout: ReturnType<typeof setTimeout> | null = null;
     private theme: 'light' | 'dark' = 'light';
+    private statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG;
 
     private allowedStatuses: string[] = [];
 
     constructor(
         private onStatusSelect: (clientName: string, status: ClientStatus) => void
     ) {}
+
+    setStatusConfig(config: Record<ClientStatus, StatusConfig>): void {
+        this.statusConfig = config;
+    }
 
     setTheme(theme: 'light' | 'dark'): void {
         this.theme = theme;
@@ -123,7 +128,7 @@ export class QuickPanel {
     }
 
     private renderButton(status: ClientStatus): HTMLElement {
-        const config = STATUS_CONFIG[status];
+        const config = this.statusConfig[status];
         const button = document.createElement('button');
         button.className = 'quick-panel__button';
 
@@ -160,7 +165,7 @@ export class QuickPanel {
 
         if (coldStatuses.length === 0) return null;
 
-        const firstColdConfig = STATUS_CONFIG[coldStatuses[0]];
+        const firstColdConfig = this.statusConfig[coldStatuses[0]];
 
         const group = document.createElement('div');
         group.className = 'quick-panel__group';
@@ -191,7 +196,7 @@ export class QuickPanel {
         items.className = 'quick-panel__group-items';
 
         coldStatuses.forEach((status) => {
-            const config = STATUS_CONFIG[status];
+            const config = this.statusConfig[status];
             const button = document.createElement('button');
             button.className = 'quick-panel__button';
 

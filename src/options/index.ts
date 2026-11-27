@@ -2,8 +2,13 @@ import { Chart } from 'chart.js/auto';
 import { StorageService } from '../shared/storage';
 import { SettingsService, type Theme } from '../shared/settings';
 import { STATUS_CONFIG, STATUS_ORDER } from '../shared/statuses';
+import {
+    StatusConfigService,
+    mergeStatusConfig,
+    type CustomStatusColors
+} from '../shared/status-config.service';
 import { applyTheme } from '../shared/utils/theme';
-import type { ChangelogData, Client, ClientStatus } from '../shared/types';
+import type { ChangelogData, Client, ClientStatus, StatusConfig } from '../shared/types';
 import { renderFeatures } from './components/render-features';
 import { renderIntegration } from './components/render-integration';
 import { renderHistory } from './components/render-history';
@@ -16,16 +21,24 @@ import { getIcon, getStatusIconBox, injectDataIcons } from '../shared/icons';
 class OptionsApp {
     private storage = new StorageService();
     private settingsService = new SettingsService();
+    private statusConfigService = new StatusConfigService();
     private cloudStorage = new YandexDiskStorage();
-    private chart: Chart | null = null;
+    private chart: Chart<'bar', number[], string> | null = null;
     private currentChartType: 'status' | 'funnel' = 'status';
     private diag = new DiagnosticsService('options');
+
+    private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
+    private draftCustomColors: CustomStatusColors = {};
 
     async init(): Promise<void> {
         this.diag.log('Options init started');
         injectDataIcons();
         await applyTheme();
         this.renderVersion();
+
+        this.draftCustomColors = await this.statusConfigService.getCustomColors();
+        this.statusConfig = mergeStatusConfig(this.draftCustomColors);
+
         await this.loadSettings();
         this.setupTabs();
         this.checkHash();
@@ -69,23 +82,38 @@ class OptionsApp {
         await this.renderProfileSettings();
     }
 
-    private async renderProfileSettings(): Promise<void> {
+    private async renderProfileSettings(preservedChecked?: Set<string>): Promise<void> {
         const container = document.getElementById('profileStatusesContainer');
         if (!container) return;
 
-        const result = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
-        const saved = result[STORAGE_KEYS.highlightedStatuses] as string[] | undefined;
-        const activeStatuses = saved || [...STATUS_ORDER, 'wild', 'unknown'];
+        let activeStatuses: string[];
+        if (preservedChecked) {
+            activeStatuses = Array.from(preservedChecked);
+        } else {
+            const result = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
+            const saved = result[STORAGE_KEYS.highlightedStatuses] as string[] | undefined;
+            activeStatuses = saved || [...STATUS_ORDER, 'wild', 'unknown'];
+        }
 
         container.innerHTML = '';
 
         const allStatuses = [...STATUS_ORDER, 'wild', 'unknown'] as ClientStatus[];
         const forcedStatuses: ClientStatus[] = ['new', 'wild', 'unknown'];
 
-        allStatuses.forEach(status => {
-            const config = STATUS_CONFIG[status];
+        allStatuses.forEach((status) => {
+            const baseConfig = STATUS_CONFIG[status];
+            const defaultColor = baseConfig.color.toLowerCase();
+            const currentColor = (this.draftCustomColors[status] || defaultColor).toLowerCase();
+            const isModified = currentColor !== defaultColor;
+
             const isForced = forcedStatuses.includes(status);
             const isChecked = isForced ? true : activeStatuses.includes(status);
+
+            const row = document.createElement('div');
+            row.className = 'profile-status-row';
+
+            const left = document.createElement('div');
+            left.className = 'profile-status-left';
 
             const label = document.createElement('label');
             label.className = 'checkbox-label';
@@ -93,23 +121,83 @@ class OptionsApp {
             label.style.opacity = isForced ? '0.6' : '1';
             label.style.cursor = isForced ? 'not-allowed' : 'pointer';
 
-            label.innerHTML = `
-                <input type="checkbox" value="${status}" ${isChecked ? 'checked' : ''} ${isForced ? 'disabled' : ''}>
-                ${getStatusIconBox(config, { boxSize: 22, iconSize: 13 })}
-                <span>${config.label}</span>
-            `;
-            container.appendChild(label);
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = status;
+            checkbox.checked = isChecked;
+            checkbox.disabled = isForced;
+
+            const iconWrapper = document.createElement('span');
+            iconWrapper.style.display = 'inline-flex';
+            iconWrapper.innerHTML = getStatusIconBox(
+                { icon: baseConfig.icon, color: currentColor },
+                { boxSize: 22, iconSize: 13 }
+            );
+
+            const textSpan = document.createElement('span');
+            textSpan.textContent = baseConfig.label;
+
+            label.appendChild(checkbox);
+            label.appendChild(iconWrapper);
+            label.appendChild(textSpan);
+            left.appendChild(label);
+
+            const actions = document.createElement('div');
+            actions.className = 'profile-status-actions';
+
+            const colorInput = document.createElement('input');
+            colorInput.type = 'color';
+            colorInput.className = 'profile-status-color-input';
+            colorInput.value = currentColor;
+            colorInput.title = `Цвет статуса «${baseConfig.label}»`;
+
+            const resetBtn = document.createElement('button');
+            resetBtn.type = 'button';
+            resetBtn.className = `profile-status-reset-btn${isModified ? '' : ' is-invisible'}`;
+            resetBtn.title = 'Сбросить цвет по умолчанию';
+            resetBtn.innerHTML = getIcon('reset', 13);
+
+            const syncPreview = (hex: string) => {
+                const normalized = hex.toLowerCase();
+                iconWrapper.innerHTML = getStatusIconBox(
+                    { icon: baseConfig.icon, color: normalized },
+                    { boxSize: 22, iconSize: 13 }
+                );
+                if (normalized === defaultColor) {
+                    delete this.draftCustomColors[status];
+                    resetBtn.classList.add('is-invisible');
+                } else {
+                    this.draftCustomColors[status] = normalized;
+                    resetBtn.classList.remove('is-invisible');
+                }
+            };
+
+            colorInput.addEventListener('input', () => {
+                syncPreview(colorInput.value);
+            });
+
+            resetBtn.addEventListener('click', () => {
+                colorInput.value = defaultColor;
+                syncPreview(defaultColor);
+            });
+
+            actions.appendChild(colorInput);
+            actions.appendChild(resetBtn);
+
+            row.appendChild(left);
+            row.appendChild(actions);
+            container.appendChild(row);
         });
     }
 
-    private async saveProfile(): Promise<void> {
+    private getCheckedStatusesFromDom(): string[] {
         const container = document.getElementById('profileStatusesContainer');
-        if (!container) return;
+        if (!container) return [...STATUS_ORDER, 'wild', 'unknown'];
 
         const checkboxes = container.querySelectorAll('input[type="checkbox"]');
         const selectedStatuses: string[] = [];
 
-        checkboxes.forEach(cb => {
+        checkboxes.forEach((cb) => {
             if ((cb as HTMLInputElement).checked) {
                 selectedStatuses.push((cb as HTMLInputElement).value);
             }
@@ -119,8 +207,32 @@ class OptionsApp {
         if (!selectedStatuses.includes('wild')) selectedStatuses.push('wild');
         if (!selectedStatuses.includes('unknown')) selectedStatuses.push('unknown');
 
+        return selectedStatuses;
+    }
+
+    private async saveProfile(): Promise<void> {
+        const selectedStatuses = this.getCheckedStatusesFromDom();
+
         await chrome.storage.local.set({ [STORAGE_KEYS.highlightedStatuses]: selectedStatuses });
-        alert('Профиль статусов сохранен!');
+        await this.statusConfigService.saveCustomColors(this.draftCustomColors);
+
+        this.draftCustomColors = await this.statusConfigService.getCustomColors();
+        this.statusConfig = mergeStatusConfig(this.draftCustomColors);
+
+        await this.renderProfileSettings(new Set(selectedStatuses));
+
+        const featuresContainer = document.getElementById('featuresContainer');
+        if (featuresContainer) {
+            renderFeatures(featuresContainer, this.statusConfig);
+        }
+
+        alert('Профиль и цвета статусов сохранены!');
+    }
+
+    private async resetAllColors(): Promise<void> {
+        const currentChecked = new Set(this.getCheckedStatusesFromDom());
+        this.draftCustomColors = {};
+        await this.renderProfileSettings(currentChecked);
     }
 
     private setupTabs(): void {
@@ -149,7 +261,7 @@ class OptionsApp {
     private async renderChart(type: 'status' | 'funnel' = this.currentChartType): Promise<void> {
         this.currentChartType = type;
 
-        document.querySelectorAll('.chart-btn').forEach(btn => {
+        document.querySelectorAll('.chart-btn').forEach((btn) => {
             btn.classList.toggle('active', (btn as HTMLElement).dataset.chart === type);
         });
 
@@ -157,12 +269,14 @@ class OptionsApp {
         if (!container) return;
 
         const profileRes = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
-        const allowedStatuses = (profileRes[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];
+        const allowedStatuses =
+            (profileRes[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];
 
         const clients = await this.storage.getAllClients();
 
         if (clients.length === 0) {
-            container.innerHTML = '<p style="text-align: center; color: #999; padding-top: 100px;">Нет данных для отображения</p>';
+            container.innerHTML =
+                '<p style="text-align: center; color: #999; padding-top: 100px;">Нет данных для отображения</p>';
             if (this.chart) {
                 this.chart.destroy();
                 this.chart = null;
@@ -185,14 +299,14 @@ class OptionsApp {
 
                 const count = clients.filter((c) => c.status === status).length;
                 if (count === 0) return;
-                const config = STATUS_CONFIG[status];
+                const config = this.statusConfig[status];
                 labels.push(config.label);
                 data.push(count);
                 colors.push(config.color);
             });
         } else if (type === 'funnel') {
             const funnelCounts: Record<string, number> = {};
-            clients.forEach(c => {
+            clients.forEach((c) => {
                 if (!allowedStatuses.includes(c.status)) return;
 
                 const funnel = c.directionAndFunnel || 'Не указана';
@@ -209,22 +323,25 @@ class OptionsApp {
         }
 
         if (data.length === 0) {
-            container.innerHTML = '<p style="text-align: center; color: #999; padding-top: 100px;">Нет данных для этого графика</p>';
+            container.innerHTML =
+                '<p style="text-align: center; color: #999; padding-top: 100px;">Нет данных для этого графика</p>';
             return;
         }
 
-        this.chart = new Chart(canvas, {
+        this.chart = new Chart<'bar', number[], string>(canvas, {
             type: 'bar',
             data: {
                 labels: labels,
-                datasets: [{
-                    label: type === 'status' ? 'Количество клиентов' : 'Количество сделок',
-                    data: data,
-                    backgroundColor: colors,
-                    borderColor: colors,
-                    borderWidth: 1,
-                    borderRadius: 6
-                }]
+                datasets: [
+                    {
+                        label: type === 'status' ? 'Количество клиентов' : 'Количество сделок',
+                        data: data,
+                        backgroundColor: colors,
+                        borderColor: colors,
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }
+                ]
             },
             options: {
                 indexAxis: 'y',
@@ -250,7 +367,7 @@ class OptionsApp {
     private renderFeaturesAndHistory(): void {
         const featuresContainer = document.getElementById('featuresContainer');
         if (featuresContainer) {
-            renderFeatures(featuresContainer);
+            renderFeatures(featuresContainer, this.statusConfig);
         }
 
         const historyContainer = document.getElementById('historyContainer');
@@ -269,7 +386,7 @@ class OptionsApp {
         try {
             const url = chrome.runtime.getURL('changelog.json');
             const response = await fetch(url);
-            return await response.json() as ChangelogData;
+            return (await response.json()) as ChangelogData;
         } catch (e) {
             console.error('Ошибка загрузки changelog:', e);
             return null;
@@ -318,20 +435,25 @@ class OptionsApp {
                 const files = await this.cloudStorage.listBackups();
 
                 if (files.length === 0) {
-                    backupsEl.innerHTML = '<div class="cloud-empty">Бэкапов пока нет. Нажмите «Сохранить в облако», чтобы создать первый.</div>';
+                    backupsEl.innerHTML =
+                        '<div class="cloud-empty">Бэкапов пока нет. Нажмите «Сохранить в облако», чтобы создать первый.</div>';
                     return;
                 }
 
-                backupsEl.innerHTML = files.map(f => `
+                backupsEl.innerHTML = files
+                    .map(
+                        (f) => `
                     <div class="cloud-backup-item">
                         <span class="cloud-backup-name">${f.name}</span>
                         <span class="cloud-backup-date">${new Date(f.modified).toLocaleString('ru-RU')}</span>
                         <button data-path="${f.path}" class="btn-small restore-btn">${getIcon('download', 13)} Восстановить</button>
                         <button data-path="${f.path}" class="btn-small delete-btn" title="Удалить бэкап">${getIcon('trash', 13)}</button>
                     </div>
-                `).join('');
+                `
+                    )
+                    .join('');
 
-                backupsEl.querySelectorAll('.restore-btn').forEach(btn => {
+                backupsEl.querySelectorAll('.restore-btn').forEach((btn) => {
                     btn.addEventListener('click', async (e) => {
                         const target = (e.target as HTMLElement).closest('button');
                         const path = target?.dataset.path;
@@ -339,7 +461,7 @@ class OptionsApp {
                     });
                 });
 
-                backupsEl.querySelectorAll('.delete-btn').forEach(btn => {
+                backupsEl.querySelectorAll('.delete-btn').forEach((btn) => {
                     btn.addEventListener('click', async (e) => {
                         const target = (e.target as HTMLElement).closest('button');
                         const path = target?.dataset.path;
@@ -379,7 +501,8 @@ class OptionsApp {
                 if (openCloudBtn) openCloudBtn.classList.add('is-hidden');
                 if (disconnectBtn) disconnectBtn.classList.add('is-hidden');
 
-                backupsEl.innerHTML = '<div class="cloud-empty">Подключитесь к Яндекс.Диску, чтобы увидеть бэкапы.</div>';
+                backupsEl.innerHTML =
+                    '<div class="cloud-empty">Подключитесь к Яндекс.Диску, чтобы увидеть бэкапы.</div>';
                 return;
             }
 
@@ -498,7 +621,11 @@ class OptionsApp {
             alert('Хранилище уже пусто');
             return;
         }
-        if (!confirm(`Удалить всех клиентов?\n\nБудет удалено: ${clients.length} записей\n\nЭто действие нельзя отменить!`)) {
+        if (
+            !confirm(
+                `Удалить всех клиентов?\n\nБудет удалено: ${clients.length} записей\n\nЭто действие нельзя отменить!`
+            )
+        ) {
             return;
         }
         await this.storage.clearAll();
@@ -508,14 +635,18 @@ class OptionsApp {
 
     private async handleClearAiData(): Promise<void> {
         const clients = await this.storage.getAllClients();
-        const hasAiData = clients.some(c => c.aiRecommendedStatus || c.aiScore || c.description);
+        const hasAiData = clients.some((c) => c.aiRecommendedStatus || c.aiScore || c.description);
 
         if (!hasAiData) {
             alert('В базе нет данных ИИ-анализа для очистки.');
             return;
         }
 
-        if (!confirm('Сбросить весь ИИ-анализ (оценки, рекомендации, описания) у всех сделок?\n\nЭто действие нельзя отменить.')) {
+        if (
+            !confirm(
+                'Сбросить весь ИИ-анализ (оценки, рекомендации, описания) у всех сделок?\n\nЭто действие нельзя отменить.'
+            )
+        ) {
             return;
         }
 
@@ -533,10 +664,13 @@ class OptionsApp {
             return;
         }
 
-        const text = log.map(entry =>
-            `[${entry.timestamp}] [${entry.level.toUpperCase()}] [${entry.source}] ${entry.message}` +
-            (entry.data ? `\n  DATA: ${JSON.stringify(entry.data, null, 2)}` : '')
-        ).join('\n');
+        const text = log
+            .map(
+                (entry) =>
+                    `[${entry.timestamp}] [${entry.level.toUpperCase()}] [${entry.source}] ${entry.message}` +
+                    (entry.data ? `\n  DATA: ${JSON.stringify(entry.data, null, 2)}` : '')
+            )
+            .join('\n');
 
         const blob = new Blob([text], { type: 'text/plain' });
         const url = URL.createObjectURL(blob);
@@ -560,12 +694,15 @@ class OptionsApp {
                 void this.renderChart();
             });
         });
+        document.getElementById('resetAllColorsBtn')?.addEventListener('click', () => {
+            void this.resetAllColors();
+        });
 
         document.querySelector('[data-tab="analytics"]')?.addEventListener('click', () => {
             void this.renderChart();
         });
 
-        document.querySelectorAll('.chart-btn').forEach(btn => {
+        document.querySelectorAll('.chart-btn').forEach((btn) => {
             btn.addEventListener('click', (e) => {
                 const type = (e.target as HTMLElement).dataset.chart as 'status' | 'funnel';
                 void this.renderChart(type);
@@ -594,7 +731,7 @@ class OptionsApp {
         if (!container) return;
 
         await loadTableSettings();
-        renderTable(container);
+        renderTable(container, this.statusConfig);
     }
 }
 

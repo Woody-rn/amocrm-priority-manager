@@ -1,9 +1,10 @@
-import type { Client, ClientStatus } from '../shared/types';
+import type { Client, ClientStatus, StatusConfig } from '../shared/types';
 import type { PageType } from '../shared/constants';
 import { STORAGE_KEYS, URL_PATTERNS, SIDEBAR_DEFAULT_WIDTH, SELECTORS } from '../shared/constants';
 import { STATUS_ORDER } from '../shared/statuses';
 import { StorageService } from '../shared/storage';
 import { SettingsService } from '../shared/settings';
+import { StatusConfigService, mergeStatusConfig } from '../shared/status-config.service';
 import { buildClientIndexes } from '../shared/utils/build-client-indexes';
 import { extractLeadIdFromElement, extractNameFromElement } from '../shared/utils/parsers';
 import { StatusResolver } from './status-resolver';
@@ -20,6 +21,7 @@ import { AiPanel } from './ai-panel';
 class ContentApp {
     private storage = new StorageService();
     private settingsService = new SettingsService();
+    private statusConfigService = new StatusConfigService();
     private highlighter = new Highlighter();
     private quickPanel = new QuickPanel((clientName, status) =>
         this.handleStatusSelect(clientName, status)
@@ -37,6 +39,7 @@ class ContentApp {
     private highlightedStatuses: string[] = [];
     private quickFilterStatuses: string[] = [];
     private groupTasksByDate = false;
+    private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
 
     // Защита от гонок
     private isRefreshing = false;
@@ -50,6 +53,7 @@ class ContentApp {
     async init(): Promise<void> {
         this.diag.log('INIT started');
 
+        await this.loadStatusConfig();
         await this.loadVisibilitySettings();
         await this.syncTheme();
         await this.createHandle();
@@ -66,6 +70,17 @@ class ContentApp {
     }
 
     // ====SETTINGS & THEME=====================================
+
+    private async loadStatusConfig(): Promise<void> {
+        this.statusConfig = await this.statusConfigService.getConfig();
+        this.applyStatusConfig();
+    }
+
+    private applyStatusConfig(): void {
+        this.highlighter.setStatusConfig(this.statusConfig);
+        this.quickPanel.setStatusConfig(this.statusConfig);
+        this.aiPanel.setStatusConfig(this.statusConfig);
+    }
 
     private async syncTheme(): Promise<void> {
         const settings = await this.settingsService.getSettings();
@@ -96,6 +111,12 @@ class ContentApp {
     private setupStorageListener(): void {
         chrome.storage.onChanged.addListener((changes, namespace) => {
             if (namespace !== 'local') return;
+
+            if (changes[STORAGE_KEYS.customStatusColors]) {
+                this.statusConfig = mergeStatusConfig(changes[STORAGE_KEYS.customStatusColors].newValue);
+                this.applyStatusConfig();
+                this.render();
+            }
 
             if (changes[STORAGE_KEYS.highlightedStatuses]) {
                 this.highlightedStatuses = changes[STORAGE_KEYS.highlightedStatuses].newValue || [];
