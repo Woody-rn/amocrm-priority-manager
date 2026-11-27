@@ -7,7 +7,7 @@
     z-index: 999998;
     display: flex;
     flex-direction: column;
-    gap: 8px; /* Отступ между кнопками */
+    gap: 8px;
     padding: 0;
     background: transparent;
     border: none;
@@ -86,7 +86,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: -2px 2px 10px rgba(0,0,0,0.2);
+    box-shadow: -2px 2px 10px rgba(0, 0, 0, 0.2);
     z-index: 10;
 }
 
@@ -133,14 +133,40 @@
     transition: all 0.2s;
     font-family: inherit;
     white-space: nowrap;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     color: #333;
 }
 
 .quick-panel__button:hover {
     transform: translateY(-1px);
-    box-shadow: 0 3px 6px rgba(0,0,0,0.15);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
     background: #f9f9f9;
+}
+
+.quick-panel__button--current {
+    border: 2px solid transparent !important;
+    background: linear-gradient(
+            120deg,
+            rgba(33, 150, 243, 0.2),
+            rgba(156, 39, 176, 0.2),
+            rgba(33, 150, 243, 0.2)
+    );
+    background-size: 300% 300%;
+    animation: gradient-shift 3s ease infinite;
+    font-weight: bold;
+    color: #333 !important;
+}
+
+@keyframes gradient-shift {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
 }
 
 .quick-panel__group {
@@ -160,7 +186,7 @@
     font-size: 12px;
     font-family: inherit;
     font-weight: bold;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     color: #333;
 }
 
@@ -208,79 +234,13 @@
     transition: all 0.3s ease !important;
 }
 
-.priority-unclear {
-    background-color: rgba(224, 224, 224, 0.4) !important;
-    border-radius: 8px !important;
-}
-
-/* Новый - Малиновый */
-.priority-new {
-    background-color: rgba(233, 30, 99, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-hot {
-    background-color: rgba(76, 175, 80, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-warm {
-    background-color: rgba(255, 235, 59, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-active {
-    background-color: rgba(156, 39, 176, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-renewal {
-    background-color: rgba(0, 150, 136, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-/* Холодные - Стальной синий */
-.priority-cold {
-    background-color: rgba(91, 138, 221, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-cold-dealer {
-    background-color: rgba(91, 138, 221, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-passive {
-    background-color: rgba(91, 138, 221, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-/* Архив - Темно-серые */
-.priority-dead {
-    background-color: rgba(117, 117, 117, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-not-target {
-    background-color: rgba(117, 117, 117, 0.15) !important;
-    border-radius: 8px !important;
-}
-
-.priority-wild {
-    background-color: rgba(129, 212, 250, 0.2) !important;
-    border-radius: 8px !important;
-}
-
-.priority-unknown {
-    background-color: rgba(158, 158, 158, 0.15) !important;
-    border-radius: 8px !important;
-}
-
 /* ====BADGES================================================ */
 
 .priority-badge {
-    display: inline-block !important;
-    padding: 2px 6px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 2px 7px !important;
     border-radius: 12px !important;
     font-size: 11px !important;
     font-weight: bold !important;
@@ -304,7 +264,9 @@
 /* Стили для бейджа статуса внутри обертки */
 .priority-badges-wrapper .priority-badge-fixed {
     margin: 0 !important;
-    display: inline-block !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
 }
 
 .priority-badge-fixed {
@@ -319,55 +281,6 @@
 
 .priority-badge-light {
     color: #333 !important;
-}
-
-.priority-badge-unclear { background-color: #e0e0e0 !important; }
-
-/* Бейджи */
-.priority-badge-new { background-color: #e91e63 !important; } /* Малиновый */
-.priority-badge-hot { background-color: #4caf50 !important; }
-.priority-badge-warm { background-color: #ffeb3b !important; }
-.priority-badge-active { background-color: #9c27b0 !important; }
-.priority-badge-renewal { background-color: #009688 !important; }
-
-.priority-badge-cold { background-color: #5b8add !important; } /* Стальной синий */
-.priority-badge-cold-dealer {
-    background-color: #5b8add !important;
-    border: 1px dashed #fff !important;
-}
-.priority-badge-passive { background-color: #5b8add !important; }
-
-.priority-badge-dead { background-color: #757575 !important; } /* Темно-серый */
-.priority-badge-not-target { background-color: #757575 !important; }
-
-.priority-badge-wild { background-color: #81d4fa !important; }
-.priority-badge-unknown { background-color: #9e9e9e !important; }
-
-
-.quick-panel__button--current {
-    border: 2px solid transparent !important;
-    background: linear-gradient(
-            120deg,
-            rgba(33, 150, 243, 0.2),
-            rgba(156, 39, 176, 0.2),
-            rgba(33, 150, 243, 0.2)
-    );
-    background-size: 300% 300%;
-    animation: gradient-shift 3s ease infinite;
-    font-weight: bold;
-    color: #333 !important;
-}
-
-@keyframes gradient-shift {
-    0% {
-        background-position: 0% 50%;
-    }
-    50% {
-        background-position: 100% 50%;
-    }
-    100% {
-        background-position: 0% 50%;
-    }
 }
 
 /* ====SIDEBAR IFRAME RESIZE HANDLE=========================== */
@@ -390,7 +303,7 @@
     font-size: 11px !important;
     font-weight: bold !important;
     vertical-align: middle !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
     border: 1px solid #ccc !important;
     cursor: help;
 }
@@ -404,7 +317,7 @@ body.theme-dark .priority-deal-count {
 
 /* ====DATE GROUPING========================================== */
 .js-list-row.custom-date-separator .js-list-row__cell {
-    border-top: 2px dashed #2196f3 !important; /* Синий пунктир */
+    border-top: 2px dashed #2196f3 !important;
 }
 
 /* ====AI BADGES============================================== */
@@ -419,7 +332,7 @@ body.theme-dark .priority-deal-count {
 .priority-badge-ai {
     border: 1px dashed rgba(255, 255, 255, 0.8) !important;
     opacity: 0.9;
-    box-shadow: 0 0 4px rgba(0,0,0,0.2) !important;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.2) !important;
 }
 
 .priority-badge-ai.priority-badge-light {
@@ -431,12 +344,12 @@ body.theme-dark .priority-deal-count {
     position: fixed;
     top: 0;
     right: 0;
-    width: 400px; /* Ширина по умолчанию */
+    width: 400px;
     min-width: 300px;
     max-width: 800px;
     height: 100vh;
     background: #fff;
-    box-shadow: -4px 0 20px rgba(0,0,0,0.2);
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     z-index: 2147483647;
     display: flex;
     flex-direction: column;
@@ -444,8 +357,12 @@ body.theme-dark .priority-deal-count {
 }
 
 @keyframes slideInRight {
-    from { transform: translateX(100%); }
-    to { transform: translateX(0); }
+    from {
+        transform: translateX(100%);
+    }
+    to {
+        transform: translateX(0);
+    }
 }
 
 .ai-panel__resizer {

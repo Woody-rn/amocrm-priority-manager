@@ -1,46 +1,46 @@
 import {
-    createElement,
-    Sparkles,
-    Flame,
-    Sun,
-    Star,
-    RefreshCw,
-    Swords,
-    Tag,
-    TrendingDown,
-    Snowflake,
-    Clock,
-    HelpCircle,
-    PhoneOff,
-    Ban,
-    Cherry,
-    Bot,
-    Search,
-    Users,
-    TrendingUp,
-    BarChart2,
-    Settings,
-    Info,
-    Save,
     AlertTriangle,
-    X,
-    ChevronDown,
-    ChevronRight,
-    Link,
+    ArrowRight,
+    Ban,
+    BarChart2,
+    Bot,
     Building2,
-    Download,
-    Upload,
-    Trash2,
-    Cloud,
-    ExternalLink,
     Check,
     CheckCircle2,
-    SlidersHorizontal,
+    Cherry,
+    ChevronDown,
+    ChevronRight,
+    Clock,
+    Cloud,
+    createElement,
+    Download,
+    ExternalLink,
+    Flame,
+    HelpCircle,
+    type IconNode,
+    Info,
     LayoutDashboard,
-    ArrowRight,
+    Link,
     Loader2,
     LogOut,
-    type IconNode
+    PhoneOff,
+    RefreshCw,
+    Save,
+    Search,
+    Settings,
+    SlidersHorizontal,
+    Snowflake,
+    Sparkles,
+    Star,
+    Sun,
+    Swords,
+    Tag,
+    Trash2,
+    TrendingDown,
+    TrendingUp,
+    Upload,
+    Users,
+    X
 } from 'lucide';
 import type { StatusConfig } from './types';
 
@@ -135,8 +135,8 @@ function normalizeBoxOptions(options?: number | StatusBoxOptions): Required<Stat
     };
 }
 
-function hexToRgba(hex: string, alpha: number): string {
-    const clean = hex.replace('#', '');
+export function hexToRgba(hex: string, alpha: number): string {
+    const clean = hex.replace('#', '').trim();
     if (clean.length !== 6) return hex;
     const r = parseInt(clean.substring(0, 2), 16);
     const g = parseInt(clean.substring(2, 4), 16);
@@ -144,10 +144,21 @@ function hexToRgba(hex: string, alpha: number): string {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+export function isLightHexColor(hex: string): boolean {
+    const clean = hex.replace('#', '').trim();
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.substring(0, 2), 16);
+    const g = parseInt(clean.substring(2, 4), 16);
+    const b = parseInt(clean.substring(4, 6), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.72;
+}
+
 function getReadableColor(hex: string): string {
     const lower = hex.toLowerCase();
     if (lower === '#ffeb3b') return '#b58900';
     if (lower === '#e0e0e0') return '#666666';
+    if (isLightHexColor(hex)) return '#555555';
     return hex;
 }
 

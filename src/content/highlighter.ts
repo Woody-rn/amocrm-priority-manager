@@ -1,6 +1,6 @@
 import type { Client, ClientStatus } from '../shared/types';
 import { STATUS_CONFIG } from '../shared/statuses';
-import { getIcon } from '../shared/icons';
+import { getIcon, hexToRgba, isLightHexColor } from '../shared/icons';
 
 // ====HIGHLIGHTER=============================================
 
@@ -10,6 +10,13 @@ export class Highlighter {
     private readonly BADGE_FIXED_CLASS = 'priority-badge-fixed';
     private readonly COUNT_BADGE_CLASS = 'priority-deal-count';
     private readonly BADGES_WRAPPER_CLASS = 'priority-badges-wrapper';
+
+    // Прозрачность заливки строки по умолчанию (в будущем легко подтянется из настроек)
+    private highlightOpacity = 0.15;
+
+    setHighlightOpacity(opacity: number): void {
+        this.highlightOpacity = Math.max(0, Math.min(1, opacity));
+    }
 
     apply(
         element: HTMLElement,
@@ -22,6 +29,16 @@ export class Highlighter {
 
         const config = STATUS_CONFIG[status];
         element.classList.add(this.BASE_CLASS, config.className);
+
+        // Динамический цвет заливки из единого центра STATUS_CONFIG
+        const alpha = status === 'unclear'
+            ? Math.min(0.6, this.highlightOpacity * 2.5)
+            : status === 'wild'
+                ? Math.min(0.6, this.highlightOpacity * 1.35)
+                : this.highlightOpacity;
+
+        element.style.setProperty('background-color', hexToRgba(config.color, alpha), 'important');
+        element.style.setProperty('border-radius', '8px', 'important');
 
         const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
 
@@ -45,6 +62,9 @@ export class Highlighter {
             }
         });
 
+        element.style.removeProperty('background-color');
+        element.style.removeProperty('border-radius');
+
         this.removeBadges(element);
 
         delete element.dataset.clientName;
@@ -64,6 +84,22 @@ export class Highlighter {
 
     // ====BADGES===============================================
 
+    private applyBadgeColors(badge: HTMLElement, status: ClientStatus): void {
+        const config = STATUS_CONFIG[status];
+        const isLight = isLightHexColor(config.color);
+
+        badge.style.setProperty('background-color', config.color, 'important');
+        badge.style.setProperty('color', isLight ? '#333333' : '#ffffff', 'important');
+
+        if (isLight) {
+            badge.classList.add('priority-badge-light');
+        }
+
+        if (status === 'cold_competitor_dealer') {
+            badge.style.setProperty('border', isLight ? '1px dashed #333333' : '1px dashed #ffffff', 'important');
+        }
+    }
+
     private addFixedBadgeWithCount(element: HTMLElement, status: ClientStatus, client: Client | null, count: number): void {
         const config = STATUS_CONFIG[status];
         const parent = element.parentElement;
@@ -73,11 +109,9 @@ export class Highlighter {
         wrapper.className = this.BADGES_WRAPPER_CLASS;
 
         const statusBadge = document.createElement('span');
-        statusBadge.className = `${this.BADGE_FIXED_CLASS} priority-badge-${this.getBadgeSuffix(status)}`;
+        statusBadge.className = this.BADGE_FIXED_CLASS;
         statusBadge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
-        if (this.isLightColor(status)) {
-            statusBadge.classList.add('priority-badge-light');
-        }
+        this.applyBadgeColors(statusBadge, status);
         wrapper.appendChild(statusBadge);
 
         if (count > 0) {
@@ -97,12 +131,9 @@ export class Highlighter {
         const config = STATUS_CONFIG[status];
         const badge = document.createElement('span');
 
-        badge.className = `${this.BADGE_CLASS} priority-badge-${this.getBadgeSuffix(status)}`;
+        badge.className = this.BADGE_CLASS;
         badge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
-
-        if (this.isLightColor(status)) {
-            badge.classList.add('priority-badge-light');
-        }
+        this.applyBadgeColors(badge, status);
 
         element.appendChild(badge);
         this.appendAiBadge(element, status, client);
@@ -120,13 +151,10 @@ export class Highlighter {
         container.appendChild(separator);
 
         const aiBadge = document.createElement('span');
-        aiBadge.className = `${this.BADGE_CLASS} priority-badge-ai priority-badge-${this.getBadgeSuffix(client.aiRecommendedStatus)}`;
+        aiBadge.className = `${this.BADGE_CLASS} priority-badge-ai`;
         aiBadge.innerHTML = `${getIcon('ai', 12)} ${getIcon(aiConfig.icon, 12)} <span>${aiConfig.label}</span>`;
         aiBadge.title = client.description || 'Рекомендация ИИ';
-
-        if (this.isLightColor(client.aiRecommendedStatus)) {
-            aiBadge.classList.add('priority-badge-light');
-        }
+        this.applyBadgeColors(aiBadge, client.aiRecommendedStatus);
 
         container.appendChild(aiBadge);
     }
@@ -151,19 +179,5 @@ export class Highlighter {
                 next.remove();
             }
         }
-    }
-
-    // ====HELPERS==============================================
-
-    private getBadgeSuffix(status: ClientStatus): string {
-        const config = STATUS_CONFIG[status];
-        return config.className.replace('priority-', '');
-    }
-
-    private isLightColor(status: ClientStatus): boolean {
-        return (
-            status === 'warm' ||
-            status === 'unclear'
-        );
     }
 }

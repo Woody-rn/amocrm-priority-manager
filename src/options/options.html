@@ -82,7 +82,21 @@
                     </button>
                 </div>
 
-                <!-- Блок 3: Отладка и Резервное копирование -->
+                <!-- Блок 3: Яндекс.Диск -->
+                <div class="options-card">
+                    <h2>Синхронизация с Яндекс.Диском</h2>
+                    <div class="cloud-controls">
+                        <button id="cloudConnectBtn" class="btn">Подключить</button>
+                        <a id="cloudOpenBtn" href="https://disk.yandex.ru/client/disk/amo-backups" target="_blank" class="btn is-hidden">🌐 Открыть Диск</a>
+                        <button id="cloudDisconnectBtn" class="btn btn-danger is-hidden">Отключить</button>
+                        <button id="cloudUploadBtn" class="btn btn-primary" disabled>Сохранить в облако</button>
+                    </div>
+                    <div class="cloud-status" id="cloudStatus">⚪ Не подключено</div>
+                    <h3>Список бэкапов</h3>
+                    <div class="cloud-backups" id="cloudBackups"></div>
+                </div>
+
+                <!-- Блок 4: Отладка и Резервное копирование -->
                 <div class="options-card">
                     <div class="settings-grid-2">
                         <div class="settings-column">
@@ -95,33 +109,19 @@
                                 <small>Логи будут копиться в расширении.</small>
                             </div>
                             <div class="options-actions btn-mt-12">
-                                <button id="downloadDiagLogBtn" class="btn">📥 Скачать лог</button>
-                                <button id="clearDiagLogBtn" class="btn btn-danger">🗑 Очистить лог</button>
+                                <button id="downloadDiagLogBtn" class="btn">Скачать лог</button>
+                                <button id="clearDiagLogBtn" class="btn btn-danger">Очистить лог</button>
                             </div>
                         </div>
                         <div class="settings-column">
                             <h3>Резервное копирование</h3>
                             <div class="options-actions btn-mt-12">
-                                <button id="exportBtn" class="btn">📤 Экспорт JSON</button>
-                                <button id="importBtn" class="btn">📥 Импорт JSON</button>
+                                <button id="exportBtn" class="btn">Экспорт JSON</button>
+                                <button id="importBtn" class="btn">Импорт JSON</button>
                                 <input type="file" id="importFile" accept=".json" hidden>
                             </div>
                         </div>
                     </div>
-                </div>
-
-                <!-- Блок 4: Яндекс.Диск -->
-                <div class="options-card">
-                    <h2>Синхронизация с Яндекс.Диском</h2>
-                    <div class="cloud-controls">
-                        <button id="cloudConnectBtn" class="btn">🔗 Подключить</button>
-                        <a id="cloudOpenBtn" href="https://disk.yandex.ru/client/disk/amo-backups" target="_blank" class="btn is-hidden">🌐 Открыть Диск</a>
-                        <button id="cloudDisconnectBtn" class="btn btn-danger is-hidden">🚪 Отключить</button>
-                        <button id="cloudUploadBtn" class="btn btn-primary" disabled>💾 Сохранить в облако</button>
-                    </div>
-                    <div class="cloud-status" id="cloudStatus">⚪ Не подключено</div>
-                    <h3>Список бэкапов</h3>
-                    <div class="cloud-backups" id="cloudBackups"></div>
                 </div>
 
                 <!-- Блок 5: Опасная зона -->
@@ -130,8 +130,8 @@
                         <span data-icon="warning" data-icon-size="18"></span> Опасная зона
                     </h2>
                     <div class="options-actions">
-                        <button id="clearAiDataBtn" class="btn btn-danger">🧹 Сбросить ИИ-анализ</button>
-                        <button id="clearAllBtn" class="btn btn-danger">🗑 Очистить все данные</button>
+                        <button id="clearAiDataBtn" class="btn btn-danger">Сбросить ИИ-анализ</button>
+                        <button id="clearAllBtn" class="btn btn-danger">Очистить все данные</button>
                     </div>
                 </div>
             </div>
