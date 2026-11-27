@@ -6,12 +6,14 @@ export interface AppSettings {
     baseUrl: string;
     theme: Theme;
     diagnosticsEnabled: boolean;
+    highlightOpacity: number;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
     baseUrl: '',
     theme: 'system',
-    diagnosticsEnabled: false
+    diagnosticsEnabled: false,
+    highlightOpacity: 0.15
 };
 
 export class SettingsService {
@@ -29,6 +31,10 @@ export class SettingsService {
 
         if (updated.baseUrl) {
             updated.baseUrl = updated.baseUrl.replace(/\/+$/, '');
+        }
+
+        if (typeof updated.highlightOpacity === 'number') {
+            updated.highlightOpacity = Math.max(0, Math.min(0.4, updated.highlightOpacity));
         }
 
         await this.storage.set({ [STORAGE_KEYS.settings]: updated });

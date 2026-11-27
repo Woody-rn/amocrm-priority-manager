@@ -1,189 +1,200 @@
 import type { Client, ClientStatus, StatusConfig } from '../shared/types';
 import { STATUS_CONFIG } from '../shared/statuses';
-import { getIcon, hexToRgba, isLightHexColor } from '../shared/icons';
+import { getIcon } from '../shared/icons';
+import { getAccessibleTextColor, hexToRgba } from '../shared/utils/color-math';
 
 // ====HIGHLIGHTER=============================================
 
 export class Highlighter {
-    private readonly BASE_CLASS = 'priority-client';
-    private readonly BADGE_CLASS = 'priority-badge';
-    private readonly BADGE_FIXED_CLASS = 'priority-badge-fixed';
-    private readonly COUNT_BADGE_CLASS = 'priority-deal-count';
-    private readonly BADGES_WRAPPER_CLASS = 'priority-badges-wrapper';
+  private readonly BASE_CLASS = 'priority-client';
+  private readonly BADGE_CLASS = 'priority-badge';
+  private readonly BADGE_FIXED_CLASS = 'priority-badge-fixed';
+  private readonly COUNT_BADGE_CLASS = 'priority-deal-count';
+  private readonly BADGES_WRAPPER_CLASS = 'priority-badges-wrapper';
 
-    private statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG;
+  private statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG;
+  private highlightOpacity = 0.15;
 
-    // Прозрачность заливки строки по умолчанию (в будущем легко подтянется из настроек)
-    private highlightOpacity = 0.15;
+  setStatusConfig(config: Record<ClientStatus, StatusConfig>): void {
+    this.statusConfig = config;
+  }
 
-    setStatusConfig(config: Record<ClientStatus, StatusConfig>): void {
-        this.statusConfig = config;
+  setHighlightOpacity(opacity: number): void {
+    this.highlightOpacity = Math.max(0, Math.min(0.4, opacity));
+  }
+
+  apply(
+      element: HTMLElement,
+      status: ClientStatus,
+      client: Client | null,
+      clientName: string,
+      otherDealsCount: number = 0
+  ): void {
+    this.clear(element);
+
+    const config = this.statusConfig[status];
+    element.classList.add(this.BASE_CLASS, config.className);
+
+    if (this.highlightOpacity > 0) {
+      const alpha =
+          status === 'unclear'
+              ? Math.min(0.6, this.highlightOpacity * 2.2)
+              : status === 'wild'
+                  ? Math.min(0.6, this.highlightOpacity * 1.3)
+                  : this.highlightOpacity;
+
+      element.style.setProperty('background-color', hexToRgba(config.color, alpha), 'important');
+      element.style.setProperty('border-radius', '8px', 'important');
     }
 
-    setHighlightOpacity(opacity: number): void {
-        this.highlightOpacity = Math.max(0, Math.min(1, opacity));
+    const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
+
+    if (isTextarea) {
+      this.addFixedBadgeWithCount(element, status, client, otherDealsCount);
+    } else {
+      this.addInlineBadge(element, status, client);
+      if (otherDealsCount > 0) {
+        this.addInlineCountBadge(element, otherDealsCount);
+      }
     }
 
-    apply(
-        element: HTMLElement,
-        status: ClientStatus,
-        client: Client | null,
-        clientName: string,
-        otherDealsCount: number = 0
-    ): void {
-        this.clear(element);
+    element.dataset.clientName = clientName;
+    element.dataset.status = status;
+  }
 
-        const config = this.statusConfig[status];
-        element.classList.add(this.BASE_CLASS, config.className);
+  clear(element: HTMLElement): void {
+    element.classList.forEach((cls) => {
+      if (cls.startsWith('priority-')) {
+        element.classList.remove(cls);
+      }
+    });
 
-        // Динамический цвет заливки из актуального конфига статусов
-        const alpha = status === 'unclear'
-            ? Math.min(0.6, this.highlightOpacity * 2.5)
-            : status === 'wild'
-                ? Math.min(0.6, this.highlightOpacity * 1.35)
-                : this.highlightOpacity;
+    element.style.removeProperty('background-color');
+    element.style.removeProperty('border-radius');
 
-        element.style.setProperty('background-color', hexToRgba(config.color, alpha), 'important');
-        element.style.setProperty('border-radius', '8px', 'important');
+    this.removeBadges(element);
 
-        const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
+    delete element.dataset.clientName;
+    delete element.dataset.status;
+  }
 
-        if (isTextarea) {
-            this.addFixedBadgeWithCount(element, status, client, otherDealsCount);
-        } else {
-            this.addInlineBadge(element, status, client);
-            if (otherDealsCount > 0) {
-                this.addInlineCountBadge(element, otherDealsCount);
-            }
-        }
+  clearAll(): void {
+    document.querySelectorAll(`.${this.BASE_CLASS}`).forEach((el) => {
+      this.clear(el as HTMLElement);
+    });
 
-        element.dataset.clientName = clientName;
-        element.dataset.status = status;
+    document.querySelectorAll(`.${this.BADGE_CLASS}`).forEach((b) => b.remove());
+    document.querySelectorAll(`.${this.BADGE_FIXED_CLASS}`).forEach((b) => b.remove());
+    document.querySelectorAll(`.${this.COUNT_BADGE_CLASS}`).forEach((b) => b.remove());
+    document.querySelectorAll(`.${this.BADGES_WRAPPER_CLASS}`).forEach((b) => b.remove());
+  }
+
+  // ====BADGES===============================================
+
+  private applyBadgeColors(badge: HTMLElement, status: ClientStatus): void {
+    const config = this.statusConfig[status];
+    const textColor = getAccessibleTextColor(config.color);
+    const isDarkText = textColor === '#18181b';
+
+    badge.style.setProperty('background-color', config.color, 'important');
+    badge.style.setProperty('color', textColor, 'important');
+
+    if (isDarkText) {
+      badge.classList.add('priority-badge-light');
     }
 
-    clear(element: HTMLElement): void {
-        element.classList.forEach((cls) => {
-            if (cls.startsWith('priority-')) {
-                element.classList.remove(cls);
-            }
-        });
+    if (status === 'cold_competitor_dealer') {
+      badge.style.setProperty(
+          'border',
+          isDarkText ? '1px dashed #18181b' : '1px dashed #ffffff',
+          'important'
+      );
+    }
+  }
 
-        element.style.removeProperty('background-color');
-        element.style.removeProperty('border-radius');
+  private addFixedBadgeWithCount(
+      element: HTMLElement,
+      status: ClientStatus,
+      client: Client | null,
+      count: number
+  ): void {
+    const config = this.statusConfig[status];
+    const parent = element.parentElement;
+    if (!parent) return;
 
-        this.removeBadges(element);
+    const wrapper = document.createElement('span');
+    wrapper.className = this.BADGES_WRAPPER_CLASS;
 
-        delete element.dataset.clientName;
-        delete element.dataset.status;
+    const statusBadge = document.createElement('span');
+    statusBadge.className = this.BADGE_FIXED_CLASS;
+    statusBadge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
+    this.applyBadgeColors(statusBadge, status);
+    wrapper.appendChild(statusBadge);
+
+    if (count > 0) {
+      const countBadge = document.createElement('span');
+      countBadge.className = this.COUNT_BADGE_CLASS;
+      countBadge.textContent = `+${count}`;
+      countBadge.title = `У этой компании есть ещё ${count} сделок(и) по другому продукту`;
+      wrapper.appendChild(countBadge);
     }
 
-    clearAll(): void {
-        document.querySelectorAll(`.${this.BASE_CLASS}`).forEach((el) => {
-            this.clear(el as HTMLElement);
-        });
+    this.appendAiBadge(wrapper, status, client);
 
-        document.querySelectorAll(`.${this.BADGE_CLASS}`).forEach((b) => b.remove());
-        document.querySelectorAll(`.${this.BADGE_FIXED_CLASS}`).forEach((b) => b.remove());
-        document.querySelectorAll(`.${this.COUNT_BADGE_CLASS}`).forEach((b) => b.remove());
-        document.querySelectorAll(`.${this.BADGES_WRAPPER_CLASS}`).forEach((b) => b.remove());
+    element.insertAdjacentElement('afterend', wrapper);
+  }
+
+  private addInlineBadge(element: HTMLElement, status: ClientStatus, client: Client | null): void {
+    const config = this.statusConfig[status];
+    const badge = document.createElement('span');
+
+    badge.className = this.BADGE_CLASS;
+    badge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
+    this.applyBadgeColors(badge, status);
+
+    element.appendChild(badge);
+    this.appendAiBadge(element, status, client);
+  }
+
+  private appendAiBadge(container: HTMLElement, currentStatus: ClientStatus, client: Client | null): void {
+    if (!client || !client.aiRecommendedStatus) return;
+    if (client.aiRecommendedStatus === currentStatus) return;
+
+    const aiConfig = this.statusConfig[client.aiRecommendedStatus];
+
+    const separator = document.createElement('span');
+    separator.className = 'priority-badge-ai-separator';
+    separator.textContent = '➔';
+    container.appendChild(separator);
+
+    const aiBadge = document.createElement('span');
+    aiBadge.className = `${this.BADGE_CLASS} priority-badge-ai`;
+    aiBadge.innerHTML = `${getIcon('ai', 12)} ${getIcon(aiConfig.icon, 12)} <span>${aiConfig.label}</span>`;
+    aiBadge.title = client.description || 'Рекомендация ИИ';
+    this.applyBadgeColors(aiBadge, client.aiRecommendedStatus);
+
+    container.appendChild(aiBadge);
+  }
+
+  private addInlineCountBadge(element: HTMLElement, count: number): void {
+    const badge = document.createElement('span');
+    badge.className = this.COUNT_BADGE_CLASS;
+    badge.textContent = `+${count}`;
+    badge.title = `У этой компании есть ещё ${count} сделок(и) по другому продукту`;
+    element.appendChild(badge);
+  }
+
+  private removeBadges(element: HTMLElement): void {
+    element.querySelector(`.${this.BADGE_CLASS}`)?.remove();
+    element.querySelector(`.${this.COUNT_BADGE_CLASS}`)?.remove();
+    element.querySelector('.priority-badge-ai')?.remove();
+    element.querySelector('.priority-badge-ai-separator')?.remove();
+
+    if (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT') {
+      const next = element.nextElementSibling;
+      if (next && next.classList.contains(this.BADGES_WRAPPER_CLASS)) {
+        next.remove();
+      }
     }
-
-    // ====BADGES===============================================
-
-    private applyBadgeColors(badge: HTMLElement, status: ClientStatus): void {
-        const config = this.statusConfig[status];
-        const isLight = isLightHexColor(config.color);
-
-        badge.style.setProperty('background-color', config.color, 'important');
-        badge.style.setProperty('color', isLight ? '#333333' : '#ffffff', 'important');
-
-        if (isLight) {
-            badge.classList.add('priority-badge-light');
-        }
-
-        if (status === 'cold_competitor_dealer') {
-            badge.style.setProperty('border', isLight ? '1px dashed #333333' : '1px dashed #ffffff', 'important');
-        }
-    }
-
-    private addFixedBadgeWithCount(element: HTMLElement, status: ClientStatus, client: Client | null, count: number): void {
-        const config = this.statusConfig[status];
-        const parent = element.parentElement;
-        if (!parent) return;
-
-        const wrapper = document.createElement('span');
-        wrapper.className = this.BADGES_WRAPPER_CLASS;
-
-        const statusBadge = document.createElement('span');
-        statusBadge.className = this.BADGE_FIXED_CLASS;
-        statusBadge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
-        this.applyBadgeColors(statusBadge, status);
-        wrapper.appendChild(statusBadge);
-
-        if (count > 0) {
-            const countBadge = document.createElement('span');
-            countBadge.className = this.COUNT_BADGE_CLASS;
-            countBadge.textContent = `+${count}`;
-            countBadge.title = `У этой компании есть ещё ${count} сделок(и) по другому продукту`;
-            wrapper.appendChild(countBadge);
-        }
-
-        this.appendAiBadge(wrapper, status, client);
-
-        element.insertAdjacentElement('afterend', wrapper);
-    }
-
-    private addInlineBadge(element: HTMLElement, status: ClientStatus, client: Client | null): void {
-        const config = this.statusConfig[status];
-        const badge = document.createElement('span');
-
-        badge.className = this.BADGE_CLASS;
-        badge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
-        this.applyBadgeColors(badge, status);
-
-        element.appendChild(badge);
-        this.appendAiBadge(element, status, client);
-    }
-
-    private appendAiBadge(container: HTMLElement, currentStatus: ClientStatus, client: Client | null): void {
-        if (!client || !client.aiRecommendedStatus) return;
-        if (client.aiRecommendedStatus === currentStatus) return;
-
-        const aiConfig = this.statusConfig[client.aiRecommendedStatus];
-
-        const separator = document.createElement('span');
-        separator.className = 'priority-badge-ai-separator';
-        separator.textContent = '➔';
-        container.appendChild(separator);
-
-        const aiBadge = document.createElement('span');
-        aiBadge.className = `${this.BADGE_CLASS} priority-badge-ai`;
-        aiBadge.innerHTML = `${getIcon('ai', 12)} ${getIcon(aiConfig.icon, 12)} <span>${aiConfig.label}</span>`;
-        aiBadge.title = client.description || 'Рекомендация ИИ';
-        this.applyBadgeColors(aiBadge, client.aiRecommendedStatus);
-
-        container.appendChild(aiBadge);
-    }
-
-    private addInlineCountBadge(element: HTMLElement, count: number): void {
-        const badge = document.createElement('span');
-        badge.className = this.COUNT_BADGE_CLASS;
-        badge.textContent = `+${count}`;
-        badge.title = `У этой компании есть ещё ${count} сделок(и) по другому продукту`;
-        element.appendChild(badge);
-    }
-
-    private removeBadges(element: HTMLElement): void {
-        element.querySelector(`.${this.BADGE_CLASS}`)?.remove();
-        element.querySelector(`.${this.COUNT_BADGE_CLASS}`)?.remove();
-        element.querySelector('.priority-badge-ai')?.remove();
-        element.querySelector('.priority-badge-ai-separator')?.remove();
-
-        if (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT') {
-            const next = element.nextElementSibling;
-            if (next && next.classList.contains(this.BADGES_WRAPPER_CLASS)) {
-                next.remove();
-            }
-        }
-    }
+  }
 }

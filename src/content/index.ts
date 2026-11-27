@@ -55,6 +55,7 @@ class ContentApp {
 
         await this.loadStatusConfig();
         await this.loadVisibilitySettings();
+        await this.syncAppSettings();
         await this.syncTheme();
         await this.createHandle();
         this.diag.log('Handle created');
@@ -116,6 +117,12 @@ class ContentApp {
                 this.statusConfig = mergeStatusConfig(changes[STORAGE_KEYS.customStatusColors].newValue);
                 this.applyStatusConfig();
                 this.render();
+            }
+
+            if (changes[STORAGE_KEYS.settings]) {
+                void this.syncAppSettings().then(() => {
+                    this.render();
+                });
             }
 
             if (changes[STORAGE_KEYS.highlightedStatuses]) {
@@ -477,6 +484,19 @@ class ContentApp {
 
     private async saveSidebarWidth(width: number): Promise<void> {
         await chrome.storage.local.set({ [STORAGE_KEYS.sidebarWidth]: width });
+    }
+
+    private async syncAppSettings(): Promise<void> {
+        const settings = await this.settingsService.getSettings();
+        this.highlighter.setHighlightOpacity(settings.highlightOpacity);
+
+        let resolvedTheme: 'light' | 'dark' = 'light';
+        if (settings.theme === 'dark') {
+            resolvedTheme = 'dark';
+        } else if (settings.theme === 'system') {
+            resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        this.quickPanel.setTheme(resolvedTheme);
     }
 }
 

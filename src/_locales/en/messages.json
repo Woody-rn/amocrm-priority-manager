@@ -46,7 +46,7 @@
     "message": "Deal not in DB (Wild 🍒): selecting a status automatically adds it to DB."
   },
   "logicProfiles": {
-    "message": "Status profiles: if you hide a status in Settings or Popup, deals with this status will not be displayed on the page and in the sidebar, but <b>will remain in the database</b>. You can bring them back at any time by checking the box again."
+    "message": "Status profiles and colors: if you hide a status in Settings or Popup, deals with this status will not be displayed on the page and in the sidebar, but <b>will remain in the database</b>. In Settings you can also pick a preset palette (including Colorblind-safe), customize individual or group colors, and adjust row highlight opacity with a live preview."
   },
   "helpTechTitle": {
     "message": "Technical information"

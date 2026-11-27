@@ -1,7 +1,7 @@
 import { Chart } from 'chart.js/auto';
 import { StorageService } from '../shared/storage';
 import { SettingsService, type Theme } from '../shared/settings';
-import { STATUS_CONFIG, STATUS_ORDER } from '../shared/statuses';
+import { STATUS_ORDER } from '../shared/statuses';
 import {
     StatusConfigService,
     mergeStatusConfig,
@@ -15,8 +15,9 @@ import { renderHistory } from './components/render-history';
 import { YandexDiskStorage } from '../shared/cloud/YandexDiskStorage';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { loadTableSettings, renderTable } from './components/render-table';
+import { renderStatusProfile } from './components/render-status-profile';
 import { STORAGE_KEYS } from '../shared/constants';
-import { getIcon, getStatusIconBox, injectDataIcons } from '../shared/icons';
+import { getIcon, injectDataIcons } from '../shared/icons';
 
 class OptionsApp {
     private storage = new StorageService();
@@ -29,6 +30,8 @@ class OptionsApp {
 
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
     private draftCustomColors: CustomStatusColors = {};
+    private draftCheckedStatuses: Set<string> = new Set([...STATUS_ORDER, 'wild', 'unknown']);
+    private draftHighlightOpacity = 0.15;
 
     async init(): Promise<void> {
         this.diag.log('Options init started');
@@ -67,6 +70,7 @@ class OptionsApp {
 
     private async loadSettings(): Promise<void> {
         const settings = await this.settingsService.getSettings();
+        this.draftHighlightOpacity = settings.highlightOpacity ?? 0.15;
 
         const baseUrlInput = document.getElementById('baseUrlInput') as HTMLInputElement;
         if (baseUrlInput) baseUrlInput.value = settings.baseUrl || window.location.origin;
@@ -86,153 +90,56 @@ class OptionsApp {
         const container = document.getElementById('profileStatusesContainer');
         if (!container) return;
 
-        let activeStatuses: string[];
         if (preservedChecked) {
-            activeStatuses = Array.from(preservedChecked);
+            this.draftCheckedStatuses = new Set(preservedChecked);
         } else {
             const result = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
             const saved = result[STORAGE_KEYS.highlightedStatuses] as string[] | undefined;
-            activeStatuses = saved || [...STATUS_ORDER, 'wild', 'unknown'];
+            this.draftCheckedStatuses = new Set(saved || [...STATUS_ORDER, 'wild', 'unknown']);
         }
 
-        container.innerHTML = '';
-
-        const allStatuses = [...STATUS_ORDER, 'wild', 'unknown'] as ClientStatus[];
-        const forcedStatuses: ClientStatus[] = ['new', 'wild', 'unknown'];
-
-        allStatuses.forEach((status) => {
-            const baseConfig = STATUS_CONFIG[status];
-            const defaultColor = baseConfig.color.toLowerCase();
-            const currentColor = (this.draftCustomColors[status] || defaultColor).toLowerCase();
-            const isModified = currentColor !== defaultColor;
-
-            const isForced = forcedStatuses.includes(status);
-            const isChecked = isForced ? true : activeStatuses.includes(status);
-
-            const row = document.createElement('div');
-            row.className = 'profile-status-row';
-
-            const left = document.createElement('div');
-            left.className = 'profile-status-left';
-
-            const label = document.createElement('label');
-            label.className = 'checkbox-label';
-            label.style.fontSize = '13px';
-            label.style.opacity = isForced ? '0.6' : '1';
-            label.style.cursor = isForced ? 'not-allowed' : 'pointer';
-
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.value = status;
-            checkbox.checked = isChecked;
-            checkbox.disabled = isForced;
-
-            const iconWrapper = document.createElement('span');
-            iconWrapper.style.display = 'inline-flex';
-            iconWrapper.innerHTML = getStatusIconBox(
-                { icon: baseConfig.icon, color: currentColor },
-                { boxSize: 22, iconSize: 13 }
-            );
-
-            const textSpan = document.createElement('span');
-            textSpan.textContent = baseConfig.label;
-
-            label.appendChild(checkbox);
-            label.appendChild(iconWrapper);
-            label.appendChild(textSpan);
-            left.appendChild(label);
-
-            const actions = document.createElement('div');
-            actions.className = 'profile-status-actions';
-
-            const colorInput = document.createElement('input');
-            colorInput.type = 'color';
-            colorInput.className = 'profile-status-color-input';
-            colorInput.value = currentColor;
-            colorInput.title = `Цвет статуса «${baseConfig.label}»`;
-
-            const resetBtn = document.createElement('button');
-            resetBtn.type = 'button';
-            resetBtn.className = `profile-status-reset-btn${isModified ? '' : ' is-invisible'}`;
-            resetBtn.title = 'Сбросить цвет по умолчанию';
-            resetBtn.innerHTML = getIcon('reset', 13);
-
-            const syncPreview = (hex: string) => {
-                const normalized = hex.toLowerCase();
-                iconWrapper.innerHTML = getStatusIconBox(
-                    { icon: baseConfig.icon, color: normalized },
-                    { boxSize: 22, iconSize: 13 }
-                );
-                if (normalized === defaultColor) {
-                    delete this.draftCustomColors[status];
-                    resetBtn.classList.add('is-invisible');
-                } else {
-                    this.draftCustomColors[status] = normalized;
-                    resetBtn.classList.remove('is-invisible');
+        renderStatusProfile(
+            container,
+            this.draftCustomColors,
+            this.draftCheckedStatuses,
+            this.draftHighlightOpacity,
+            {
+                onDraftChange: (nextColors, nextChecked, nextOpacity) => {
+                    this.draftCustomColors = nextColors;
+                    this.draftCheckedStatuses = nextChecked;
+                    this.draftHighlightOpacity = nextOpacity;
                 }
-            };
-
-            colorInput.addEventListener('input', () => {
-                syncPreview(colorInput.value);
-            });
-
-            resetBtn.addEventListener('click', () => {
-                colorInput.value = defaultColor;
-                syncPreview(defaultColor);
-            });
-
-            actions.appendChild(colorInput);
-            actions.appendChild(resetBtn);
-
-            row.appendChild(left);
-            row.appendChild(actions);
-            container.appendChild(row);
-        });
-    }
-
-    private getCheckedStatusesFromDom(): string[] {
-        const container = document.getElementById('profileStatusesContainer');
-        if (!container) return [...STATUS_ORDER, 'wild', 'unknown'];
-
-        const checkboxes = container.querySelectorAll('input[type="checkbox"]');
-        const selectedStatuses: string[] = [];
-
-        checkboxes.forEach((cb) => {
-            if ((cb as HTMLInputElement).checked) {
-                selectedStatuses.push((cb as HTMLInputElement).value);
             }
-        });
-
-        if (!selectedStatuses.includes('new')) selectedStatuses.push('new');
-        if (!selectedStatuses.includes('wild')) selectedStatuses.push('wild');
-        if (!selectedStatuses.includes('unknown')) selectedStatuses.push('unknown');
-
-        return selectedStatuses;
+        );
     }
 
     private async saveProfile(): Promise<void> {
-        const selectedStatuses = this.getCheckedStatusesFromDom();
+        const selectedStatuses = Array.from(
+            new Set([...this.draftCheckedStatuses, 'new', 'wild', 'unknown'])
+        );
 
         await chrome.storage.local.set({ [STORAGE_KEYS.highlightedStatuses]: selectedStatuses });
         await this.statusConfigService.saveCustomColors(this.draftCustomColors);
+        await this.settingsService.saveSettings({ highlightOpacity: this.draftHighlightOpacity });
 
         this.draftCustomColors = await this.statusConfigService.getCustomColors();
         this.statusConfig = mergeStatusConfig(this.draftCustomColors);
 
         await this.renderProfileSettings(new Set(selectedStatuses));
+        await this.renderTableTab();
 
         const featuresContainer = document.getElementById('featuresContainer');
         if (featuresContainer) {
             renderFeatures(featuresContainer, this.statusConfig);
         }
 
-        alert('Профиль и цвета статусов сохранены!');
+        alert('Профиль, цвета статусов и интенсивность заливки сохранены!');
     }
 
     private async resetAllColors(): Promise<void> {
-        const currentChecked = new Set(this.getCheckedStatusesFromDom());
         this.draftCustomColors = {};
-        await this.renderProfileSettings(currentChecked);
+        this.draftHighlightOpacity = 0.15;
+        await this.renderProfileSettings(this.draftCheckedStatuses);
     }
 
     private setupTabs(): void {
@@ -268,6 +175,10 @@ class OptionsApp {
         const container = document.getElementById('statsChartContainer');
         if (!container) return;
 
+        const isDark = document.body.classList.contains('theme-dark');
+        const tickColor = isDark ? '#d4d4d8' : '#555555';
+        const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+
         const profileRes = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
         const allowedStatuses =
             (profileRes[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];
@@ -275,8 +186,7 @@ class OptionsApp {
         const clients = await this.storage.getAllClients();
 
         if (clients.length === 0) {
-            container.innerHTML =
-                '<p style="text-align: center; color: #999; padding-top: 100px;">Нет данных для отображения</p>';
+            container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 100px;">Нет данных для отображения</p>`;
             if (this.chart) {
                 this.chart.destroy();
                 this.chart = null;
@@ -323,8 +233,7 @@ class OptionsApp {
         }
 
         if (data.length === 0) {
-            container.innerHTML =
-                '<p style="text-align: center; color: #999; padding-top: 100px;">Нет данных для этого графика</p>';
+            container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 100px;">Нет данных для этого графика</p>`;
             return;
         }
 
@@ -351,13 +260,19 @@ class OptionsApp {
                 scales: {
                     x: {
                         beginAtZero: true,
+                        grid: { color: gridColor },
                         ticks: {
+                            color: tickColor,
                             precision: 0,
                             stepSize: 50
                         }
                     },
                     y: {
-                        ticks: { autoSkip: false }
+                        grid: { color: gridColor },
+                        ticks: {
+                            color: tickColor,
+                            autoSkip: false
+                        }
                     }
                 }
             }
@@ -414,6 +329,9 @@ class OptionsApp {
         this.diag.setEnabled(diagCheckbox.checked);
 
         await applyTheme();
+        await this.renderChart();
+        await this.renderTableTab();
+        this.renderFeaturesAndHistory();
     }
 
     // ====CLOUD SYNC (YANDEX.DISK)============================
