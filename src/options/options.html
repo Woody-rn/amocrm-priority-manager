@@ -47,13 +47,15 @@
             <div class="settings-container">
 
                 <!-- Блок 1: Основные настройки -->
-                <div class="options-card">
-                    <h2>Основные настройки</h2>
-                    <div class="settings-grid-2">
+                <div class="options-card options-card--compact">
+                    <div class="settings-card-header">
+                        <h2>Основные настройки</h2>
+                        <span class="settings-card-hint">Домен используется для формирования ссылок на сделки</span>
+                    </div>
+                    <div class="settings-inline-row">
                         <div class="options-field">
                             <label for="baseUrlInput">Базовый домен amoCRM</label>
                             <input type="text" id="baseUrlInput" placeholder="https://amocrm.ru">
-                            <small>Используется для формирования ссылок на сделки.</small>
                         </div>
                         <div class="options-field">
                             <label for="themeSelect">Тема оформления</label>
@@ -63,9 +65,10 @@
                                 <option value="dark">Тёмная</option>
                             </select>
                         </div>
+                        <button id="saveSettingsBtn" class="btn btn-primary settings-inline-btn">Сохранить</button>
                     </div>
-                    <button id="saveSettingsBtn" class="btn btn-primary btn-mt-16">Сохранить настройки</button>
                 </div>
+
 
                 <!-- Блок 2: Мой профиль статусов -->
                 <div class="options-card">
