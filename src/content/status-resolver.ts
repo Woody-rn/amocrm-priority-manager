@@ -16,27 +16,21 @@ export class StatusResolver {
     /**
      * Определяет статус для клиента.
      */
-    resolve(clientName: string, leadId: string | null): ClientStatus {
+    resolve(leadId: string | null): ClientStatus {
         if (leadId) {
             const byLeadId = this.indexes.byLeadId.get(leadId);
             if (byLeadId) return byLeadId.status;
         }
 
-        const byName = this.indexes.byName.get(clientName);
-        if (byName) return byName.status;
-
         return this.pageType === 'todo' ? 'new' : 'wild';
     }
 
     /**
-     * Возвращает объект клиента по leadId или имени.
+     * Возвращает объект клиента по leadId.
      */
-    getClient(leadId: string | null, clientName: string): Client | null {
-        if (leadId) {
-            const byLeadId = this.indexes.byLeadId.get(leadId);
-            if (byLeadId) return byLeadId;
-        }
-        return this.indexes.byName.get(clientName) || null;
+    getClient(leadId: string | null): Client | null {
+        if (!leadId) return null;
+        return this.indexes.byLeadId.get(leadId) || null;
     }
 
     /**

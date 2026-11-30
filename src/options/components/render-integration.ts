@@ -67,6 +67,25 @@ export function renderIntegration(container: HTMLElement): void {
     `;
     container.appendChild(pagesSection);
 
+    // ====1.5. ИДЕНТИФИКАЦИЯ И СВЯЗЫВАНИЕ СДЕЛОК==============
+    const identitySection = document.createElement('section');
+    identitySection.className = 'help-section';
+
+    identitySection.innerHTML = `
+        <h2>${t('integrationIdentityTitle')}</h2>
+        <p class="help-tech-intro">${t('integrationIdentityDesc')}</p>
+        <div class="help-tech-list">
+            <div class="help-tech-item help-tech-item--success">
+                <div class="help-tech-desc">${t('integrationIdentityLead')}</div>
+            </div>
+            <div class="help-tech-item help-tech-item--info">
+                <div class="help-tech-desc">${t('integrationIdentityCompany')}</div>
+            </div>
+        </div>
+    `;
+    container.appendChild(identitySection);
+
+
     // ====2. ТРЕБОВАНИЯ К НАСТРОЙКЕ AMOCRM====================
     const requirementsSection = document.createElement('section');
     requirementsSection.className = 'help-section';

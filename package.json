@@ -1,13 +1,14 @@
 {
   "name": "amocrm-priority-manager",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Расширение для Яндекс Браузера для работы с клиентами в amoCRM",
   "private": true,
   "scripts": {
     "clean": "rimraf dist",
+    "build:icons": "node scripts/generate-icons.mjs",
     "build:ts": "tsc && esbuild src/content/index.ts --bundle --format=iife --outfile=dist/content/index.js && esbuild src/background.ts --bundle --format=iife --outfile=dist/background.js && esbuild src/sidebar/index.ts --bundle --format=esm --outfile=dist/sidebar/index.js && esbuild src/popup/index.ts --bundle --format=esm --outfile=dist/popup/index.js && esbuild src/options/index.ts --bundle --format=esm --outfile=dist/options/index.js",
     "build:copy": "cpx \"src/**/*.{html,css,json,png,svg}\" dist --watch=false",
-    "build": "npm run clean && npm run build:ts && npm run build:copy",
+    "build": "npm run clean && npm run build:icons && npm run build:ts && npm run build:copy",
     "watch:ts": "tsc --watch",
     "watch:copy": "cpx \"src/**/*.{html,css,json,png,svg}\" dist --watch",
     "watch": "concurrently \"npm:watch:ts\" \"npm:watch:copy\""

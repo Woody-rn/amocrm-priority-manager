@@ -14,6 +14,7 @@ out/
 .vuepress/dist/
 .cache/
 .parcel-cache/
+src/icons/*.png
 
 # ===== IDE =====
 .idea/

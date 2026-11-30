@@ -224,8 +224,8 @@ class ContentApp {
                 if (!clientName) continue;
 
                 const leadId = extractLeadIdFromElement(element);
-                const status = this.resolver.resolve(clientName, leadId);
-                const client = this.resolver.getClient(leadId, clientName);
+                const status = this.resolver.resolve(leadId);
+                const client = this.resolver.getClient(leadId);
 
                 if (this.quickFilterStatuses.includes(status)) {
                     const otherDealsCount = client

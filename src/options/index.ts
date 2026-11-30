@@ -346,6 +346,10 @@ class OptionsApp {
         const connectBtn = document.getElementById('cloudConnectBtn') as HTMLButtonElement;
         const uploadBtn = document.getElementById('cloudUploadBtn') as HTMLButtonElement;
         const openCloudBtn = document.getElementById('cloudOpenBtn') as HTMLAnchorElement;
+        if (openCloudBtn) {
+            openCloudBtn.href = this.cloudStorage.getBackupFolderUrl();
+        }
+
         const disconnectBtn = document.getElementById('cloudDisconnectBtn') as HTMLButtonElement;
         const statusEl = document.getElementById('cloudStatus');
         const backupsEl = document.getElementById('cloudBackups');

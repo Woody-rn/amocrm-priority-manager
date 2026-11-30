@@ -4,6 +4,7 @@ const CLIENT_ID = '2a0b62c1ea5a4d1099d1be7d4d194c30';
 const AUTH_URL = 'https://oauth.yandex.ru/authorize';
 const API_URL = 'https://cloud-api.yandex.net/v1/disk';
 const BACKUP_FOLDER = '/amo-backups';
+const DISK_WEB_URL = 'https://disk.yandex.ru/client/disk';
 
 export class YandexDiskStorage implements ICloudStorage {
     readonly id = 'yandex';
@@ -171,5 +172,10 @@ export class YandexDiskStorage implements ICloudStorage {
         if (!response.ok) {
             throw new Error('Не удалось удалить файл');
         }
+    }
+
+    getBackupFolderUrl(): string {
+        const cleanPath = BACKUP_FOLDER.replace(/^\/+/, '');
+        return `${DISK_WEB_URL}/${cleanPath}`;
     }
 }

@@ -227,5 +227,18 @@
   },
   "integrationMarkerNote": {
     "message": "If these markers are not found, the script aborts data collection even if the URL has already changed. This protects the database from phantom records."
+  },
+  "integrationIdentityTitle": {
+    "message": "Deal Identification & Linking"
+  },
+  "integrationIdentityDesc": {
+    "message": "To prevent false matches on repeat sales and deals with identical names, separate lookup rules are used:"
+  },
+  "integrationIdentityLead": {
+    "message": "<strong>Deal status lookup:</strong> matching against the local DB is done <strong>strictly by unique <code>leadId</code></strong>. Deal name fallback is not used."
+  },
+  "integrationIdentityCompany": {
+    "message": "<strong>Related company deals counter (<code>+N</code> badge):</strong> deals are grouped by company — primarily by <strong>Tax ID / INN</strong> (<code>originalCompanyINN</code>), or by parsed company name (<code>parserCompanyName</code>) if INN is missing. Only deals from different pipelines/products are counted."
   }
+
 }
