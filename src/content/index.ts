@@ -23,8 +23,8 @@ class ContentApp {
     private settingsService = new SettingsService();
     private statusConfigService = new StatusConfigService();
     private highlighter = new Highlighter();
-    private quickPanel = new QuickPanel((clientName, status) =>
-        this.handleStatusSelect(clientName, status)
+    private quickPanel = new QuickPanel((leadId, clientName, status) =>
+        this.handleStatusSelect(leadId, clientName, status)
     );
     private diag = new DiagnosticsService('content');
     private enrichmentExtractor = new EnrichmentExtractor();
@@ -56,7 +56,6 @@ class ContentApp {
         await this.loadStatusConfig();
         await this.loadVisibilitySettings();
         await this.syncAppSettings();
-        await this.syncTheme();
         await this.createHandle();
         this.diag.log('Handle created');
         await this.refresh();
@@ -81,20 +80,6 @@ class ContentApp {
         this.highlighter.setStatusConfig(this.statusConfig);
         this.quickPanel.setStatusConfig(this.statusConfig);
         this.aiPanel.setStatusConfig(this.statusConfig);
-    }
-
-    private async syncTheme(): Promise<void> {
-        const settings = await this.settingsService.getSettings();
-        const rawTheme = (settings as { theme?: string }).theme;
-        if (rawTheme === 'dark' || rawTheme === 'light') {
-            this.quickPanel.setTheme(rawTheme);
-            return;
-        }
-
-        const localData = await chrome.storage.local.get(null);
-        const found = Object.entries(localData).find(([k]) => k.toLowerCase().includes('theme'));
-        const theme = found?.[1] === 'dark' ? 'dark' : 'light';
-        this.quickPanel.setTheme(theme);
     }
 
     private async loadVisibilitySettings(): Promise<void> {
@@ -140,15 +125,6 @@ class ContentApp {
                 this.groupTasksByDate = changes[STORAGE_KEYS.groupTasksByDate].newValue === true;
                 this.render();
             }
-
-            // Отслеживание смены темы (и по прямому ключу theme, и внутри объекта настроек)
-            const themeKey = Object.keys(changes).find((k) => k.toLowerCase().includes('theme'));
-            if (themeKey) {
-                const theme = changes[themeKey].newValue === 'dark' ? 'dark' : 'light';
-                this.quickPanel.setTheme(theme);
-            } else if (Object.values(changes).some((c) => typeof c.newValue === 'object' && c.newValue && 'theme' in c.newValue)) {
-                void this.syncTheme();
-            }
         });
     }
 
@@ -157,10 +133,7 @@ class ContentApp {
     private async refresh(): Promise<void> {
         const textarea = document.querySelector('textarea#person_n') as HTMLTextAreaElement | null;
         if (textarea) {
-            const leadId = extractLeadIdFromElement(textarea);
-            if (leadId) {
-                this.aiPanel.createHandle(leadId);
-            }
+            this.aiPanel.setLeadId(extractLeadIdFromElement(textarea));
         } else {
             this.aiPanel.destroy();
         }
@@ -232,7 +205,7 @@ class ContentApp {
                         ? this.resolver.getOtherDealsCount(client, client.directionAndFunnel)
                         : 0;
 
-                    this.highlighter.apply(element, status, client, clientName, otherDealsCount);
+                    this.highlighter.apply(element, status, client, clientName, otherDealsCount, leadId);
                 } else {
                     this.highlighter.clear(element);
                 }
@@ -369,6 +342,7 @@ class ContentApp {
             if (element && element.dataset.clientName && element.dataset.status) {
                 this.quickPanel.show(
                     element,
+                    element.dataset.leadId || extractLeadIdFromElement(element),
                     element.dataset.clientName,
                     element.dataset.status as ClientStatus,
                     this.highlightedStatuses
@@ -411,27 +385,33 @@ class ContentApp {
         }, 800);
     }
 
-    private async handleStatusSelect(clientName: string, status: ClientStatus): Promise<void> {
-        const element = Array.from(document.querySelectorAll('a.js-navigate-link, textarea#person_n'))
-            .find((el) => (el as HTMLElement).dataset.clientName === clientName) as HTMLElement | null;
+    private async handleStatusSelect(
+        leadId: string | null,
+        clientName: string,
+        status: ClientStatus
+    ): Promise<void> {
+        const candidates = Array.from(
+            document.querySelectorAll('a.js-navigate-link, textarea#person_n')
+        ) as HTMLElement[];
 
-        if (!element) return;
+        const element =
+            (leadId && candidates.find((el) => (el.dataset.leadId || extractLeadIdFromElement(el)) === leadId)) ||
+            candidates.find((el) => el.dataset.clientName === clientName) ||
+            null;
 
-        const leadId = extractLeadIdFromElement(element);
-        if (!leadId) return;
+        const targetLeadId = leadId || (element ? extractLeadIdFromElement(element) : null);
+        if (!targetLeadId) return;
 
-        let client = await this.storage.getClientByLeadId(leadId);
+        const client = await this.storage.getClientByLeadId(targetLeadId);
 
         if (client) {
             client.status = status;
             await this.storage.saveClient(client);
-        } else {
-            if (this.extractor) {
-                const newClient = this.extractor.extractClient(element);
-                if (newClient) {
-                    newClient.status = status;
-                    await this.storage.saveClient(newClient);
-                }
+        } else if (element && this.extractor) {
+            const newClient = this.extractor.extractClient(element);
+            if (newClient) {
+                newClient.status = status;
+                await this.storage.saveClient(newClient);
             }
         }
 

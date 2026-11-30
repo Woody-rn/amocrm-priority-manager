@@ -28,7 +28,8 @@ export class Highlighter {
       status: ClientStatus,
       client: Client | null,
       clientName: string,
-      otherDealsCount: number = 0
+      otherDealsCount: number = 0,
+      leadId: string | null = null
   ): void {
     this.clear(element);
 
@@ -60,6 +61,9 @@ export class Highlighter {
 
     element.dataset.clientName = clientName;
     element.dataset.status = status;
+    if (leadId) {
+      element.dataset.leadId = leadId;
+    }
   }
 
   clear(element: HTMLElement): void {
@@ -76,6 +80,7 @@ export class Highlighter {
 
     delete element.dataset.clientName;
     delete element.dataset.status;
+    delete element.dataset.leadId;
   }
 
   clearAll(): void {

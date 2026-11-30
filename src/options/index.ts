@@ -475,7 +475,11 @@ class OptionsApp {
         try {
             const data = await this.cloudStorage.download(path);
             if (!data) throw new Error('Пустой файл');
-            const imported = JSON.parse(data);
+            const imported = JSON.parse(data) as Client[];
+            if (!Array.isArray(imported)) {
+                alert('Неверный формат файла бэкапа');
+                return;
+            }
             await this.storage.saveAllClients(imported);
             await this.renderChart();
             alert(`База восстановлена! Записей: ${imported.length}`);

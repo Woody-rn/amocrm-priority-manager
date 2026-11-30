@@ -7,7 +7,7 @@ body {
     color: var(--text-main, #333);
     width: 360px;
     /* Ограничиваем высоту и убираем скролл, если помещается */
-    max-height: 580px;
+    max-height: 600px;
     overflow-y: auto;
 }
 
@@ -18,10 +18,10 @@ body::-webkit-scrollbar {
 }
 
 .popup-container {
-    padding: 8px; /* Уменьшили отступы */
+    padding: 6px 8px;
     display: flex;
     flex-direction: column;
-    gap: 8px;     /* Уменьшили расстояние между блоками */
+    gap: 6px;
 }
 
 /* ====HEADER================================================= */
@@ -49,8 +49,8 @@ body::-webkit-scrollbar {
 .popup-section {
     background: var(--bg-card, #fff);
     border-radius: 8px;
-    padding: 10px; /* Уменьшили паддинг карточек */
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); /* Чуть более четкая тень */
+    padding: 8px 10px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     border: 1px solid var(--border-color, #eee);
 }
 
@@ -58,7 +58,7 @@ body::-webkit-scrollbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
 }
 
 .popup-section__title {
@@ -127,15 +127,15 @@ body::-webkit-scrollbar {
 .popup-stats {
     display: flex;
     flex-direction: column;
-    gap: 4px; /* Уменьшили расстояние между группами */
+    gap: 3px;
 }
 
 .popup-stat-total {
     display: flex;
     justify-content: space-between;
-    padding: 12px 0 4px 0; /* Отступ сверху */
-    border-top: 1px solid var(--border-color, #ddd); /* Линия сверху */
-    margin-top: 8px; /* Отступ от предыдущего блока */
+    padding: 8px 0 2px 0;
+    border-top: 1px solid var(--border-color, #ddd);
+    margin-top: 4px;
     font-size: 13px;
     color: var(--text-main, #333);
     font-weight: 600;
@@ -143,7 +143,7 @@ body::-webkit-scrollbar {
 
 .popup-stat-total strong {
     font-size: 14px;
-    color: var(--primary-color, #2196f3); /* Выделяем цифру цветом */
+    color: var(--primary-color, #2196f3);
 }
 
 /* Контейнер для группы статусов */
@@ -151,7 +151,7 @@ body::-webkit-scrollbar {
     display: flex;
     flex-direction: column;
     gap: 0;
-    padding-bottom: 4px; /* Уменьшили отступ снизу */
+    padding-bottom: 3px;
     border-bottom: 1px solid var(--border-color, #f0f0f0);
 }
 
@@ -173,7 +173,7 @@ body::-webkit-scrollbar {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 2px 6px; /* Максимально сжали высоту строки */
+    padding: 1px 6px;
     font-size: 13px;
     cursor: pointer;
     border-radius: 4px;
@@ -185,7 +185,7 @@ body::-webkit-scrollbar {
 }
 
 .popup-stat-icon {
-    width: 20px; /* Чуть увеличили иконки */
+    width: 20px;
     font-size: 14px;
     text-align: center;
     flex-shrink: 0;
@@ -193,13 +193,13 @@ body::-webkit-scrollbar {
 
 .popup-stat-label {
     flex: 1;
-    color: var(--text-main, #333); /* Сделали текст темным (контрастным) */
+    color: var(--text-main, #333);
     font-weight: 500;
     white-space: nowrap;
 }
 
 .popup-stat-count {
-    font-weight: 700; /* Жирный шрифт для цифр */
+    font-weight: 700;
     color: var(--text-muted, #888);
     flex-shrink: 0;
     min-width: 20px;
@@ -207,7 +207,7 @@ body::-webkit-scrollbar {
 }
 
 .popup-stat-checkbox {
-    width: 16px;  /* Увеличили чекбоксы */
+    width: 16px;
     height: 16px;
     margin: 0;
     cursor: pointer;

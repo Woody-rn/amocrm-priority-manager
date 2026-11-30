@@ -79,10 +79,10 @@
     "message": "The extension uses a combination of background and content scripts to track changes:"
   },
   "helpTechSyncList": {
-    "message": "1. <strong>chrome.webNavigation</strong> (in background.ts) — catches any SPA navigation (including pagination on /todo and page switching) as it intercepts pushState/replaceState at the browser level.<br>2. <strong>MutationObserver</strong> (in content/index.ts) — watches document.body and serves as a fallback for modal windows (when the URL doesn't change but textarea#person_n appears)."
+    "message": "1. <strong>chrome.webNavigation</strong> (in background.ts) — catches any SPA navigation (including pagination on /todo and page switching) as it intercepts pushState/replaceState at the browser level.<br>2. <strong>MutationObserver</strong> (in content/index.ts) — watches the table container and serves as a fallback for modal windows (when the URL doesn't change but textarea#person_n appears)."
   },
   "helpTechSyncDebounce": {
-    "message": "<strong>Delay:</strong> After a URL change, the extension waits 100ms to let amoCRM render new rows in the DOM, and only then starts collecting data."
+    "message": "<strong>Delay:</strong> After a URL change, the extension waits 800ms to let amoCRM render new rows in the DOM, and only then starts collecting data."
   },
   "integrationPagesTitle": {
     "message": "Page map"
@@ -94,19 +94,19 @@
     "message": "/todo — Task list (main page)"
   },
   "integrationPageTodoDesc": {
-    "message": "Triggers: spinner #page_change_progress (class stopped), MutationObserver on #list_table, fallback via chrome.webNavigation (1 sec)."
+    "message": "Triggers: spinner #page_change_progress (class stopped), MutationObserver on #list_table, fallback via chrome.webNavigation (800 ms)."
   },
   "integrationPageDetail": {
     "message": "/leads/detail — Deal card"
   },
   "integrationPageDetailDesc": {
-    "message": "Trigger: appearance of textarea#person_n. Badge rendering only, no collection."
+    "message": "Trigger: appearance of textarea#person_n. Badge rendering only, no auto-collection."
   },
   "integrationPageLeadsList": {
     "message": "/leads/list/* — Deal list"
   },
   "integrationPageLeadsListDesc": {
-    "message": "Badge rendering only, no auto-collection."
+    "message": "Badge rendering and enrichment of existing deals in DB with company details (exact name, company URL, Tax ID / INN) without creating new records."
   },
   "integrationLifecycleTitle": {
     "message": "Update lifecycle"
@@ -118,7 +118,7 @@
     "message": "chrome.webNavigation catches URL change and sends urlChanged to content script."
   },
   "integrationStep3": {
-    "message": "Content script waits for spinner #page_change_progress (class stopped) to disappear or 1 sec."
+    "message": "Content script waits for spinner #page_change_progress (class stopped) to disappear or 800 ms."
   },
   "integrationStep4": {
     "message": "refresh() is called: collectNewClients() collects visible rows, buildClientIndexes() rebuilds indexes, render() applies badges."
@@ -240,5 +240,4 @@
   "integrationIdentityCompany": {
     "message": "<strong>Related company deals counter (<code>+N</code> badge):</strong> deals are grouped by company — primarily by <strong>Tax ID / INN</strong> (<code>originalCompanyINN</code>), or by parsed company name (<code>parserCompanyName</code>) if INN is missing. Only deals from different pipelines/products are counted."
   }
-
 }

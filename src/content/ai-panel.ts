@@ -9,7 +9,6 @@ export class AiPanel {
     private storage = new StorageService();
     private statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG;
 
-    private handleElement: HTMLElement | null = null;
     private panelElement: HTMLElement | null = null;
     private currentLeadId: string | null = null;
     private currentClient: Client | null = null;
@@ -21,30 +20,15 @@ export class AiPanel {
         }
     }
 
-    public createHandle(leadId: string): void {
-        if (this.handleElement) {
-            this.currentLeadId = leadId;
-            return;
+    public setLeadId(leadId: string | null): void {
+        if (this.currentLeadId !== leadId) {
+            this.closePanel();
         }
-
         this.currentLeadId = leadId;
-
-        const handle = document.createElement('div');
-        handle.className = 'ai-handle';
-        handle.innerHTML = getIcon('ai', 18);
-        handle.title = 'Открыть ИИ-Анализ';
-
-        handle.addEventListener('click', () => {
-            void this.openPanel();
-        });
-
-        document.body.appendChild(handle);
-        this.handleElement = handle;
     }
 
     public destroy(): void {
-        this.handleElement?.remove();
-        this.handleElement = null;
+        this.currentLeadId = null;
         this.closePanel();
     }
 

@@ -7,6 +7,7 @@ import { getIcon, getStatusIconBox } from '../shared/icons';
 
 export class QuickPanel {
     private element: HTMLElement | null = null;
+    private currentLeadId: string | null = null;
     private currentClientName: string | null = null;
     private currentStatus: ClientStatus | null = null;
     private coldGroupOpen = false;
@@ -17,7 +18,7 @@ export class QuickPanel {
     private allowedStatuses: string[] = [];
 
     constructor(
-        private onStatusSelect: (clientName: string, status: ClientStatus) => void
+        private onStatusSelect: (leadId: string | null, clientName: string, status: ClientStatus) => void
     ) {}
 
     setStatusConfig(config: Record<ClientStatus, StatusConfig>): void {
@@ -31,10 +32,17 @@ export class QuickPanel {
         }
     }
 
-    show(anchor: HTMLElement, clientName: string, currentStatus: ClientStatus, allowedStatuses: string[]): void {
+    show(
+        anchor: HTMLElement,
+        leadId: string | null,
+        clientName: string,
+        currentStatus: ClientStatus,
+        allowedStatuses: string[]
+    ): void {
         this.hide();
         this.allowedStatuses = allowedStatuses;
 
+        this.currentLeadId = leadId;
         this.currentClientName = clientName;
         this.currentStatus = currentStatus;
         this.coldGroupOpen = false;
@@ -75,6 +83,7 @@ export class QuickPanel {
         }
         this.element?.remove();
         this.element = null;
+        this.currentLeadId = null;
         this.currentClientName = null;
         this.currentStatus = null;
     }
@@ -144,7 +153,7 @@ export class QuickPanel {
 
         button.addEventListener('click', () => {
             if (this.currentClientName) {
-                this.onStatusSelect(this.currentClientName, status);
+                this.onStatusSelect(this.currentLeadId, this.currentClientName, status);
                 this.hide();
             }
         });
@@ -215,7 +224,7 @@ export class QuickPanel {
 
             button.addEventListener('click', () => {
                 if (this.currentClientName) {
-                    this.onStatusSelect(this.currentClientName, status);
+                    this.onStatusSelect(this.currentLeadId, this.currentClientName, status);
                     this.hide();
                 }
             });

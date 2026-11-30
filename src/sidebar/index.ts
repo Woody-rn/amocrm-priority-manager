@@ -115,7 +115,8 @@ class SidebarApp {
                 onStatusChange: (id, status) => this.handleStatusChange(id, status),
                 onDelete: (id) => this.handleDelete(id)
             },
-            this.statusConfig
+            this.statusConfig,
+            this.allowedStatuses
         );
     }
 
@@ -213,6 +214,7 @@ class SidebarApp {
                 if (this.filtersController) {
                     this.setupFilters();
                 }
+                this.renderClientsList();
             }
         });
     }

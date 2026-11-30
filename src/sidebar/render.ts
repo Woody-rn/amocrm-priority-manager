@@ -23,7 +23,8 @@ export function renderClients(
     searchQuery: string,
     baseUrl: string,
     callbacks: ClientCallbacks,
-    statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG
+    statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG,
+    allowedStatuses: string[] = STATUS_ORDER
 ): void {
     if (!globalListenersBound) {
         document.addEventListener('click', (e) => {
@@ -52,7 +53,9 @@ export function renderClients(
     );
 
     sorted.forEach((client) => {
-        container.appendChild(renderClientItem(client, searchQuery, baseUrl, callbacks, statusConfig));
+        container.appendChild(
+            renderClientItem(client, searchQuery, baseUrl, callbacks, statusConfig, allowedStatuses)
+        );
     });
 }
 
@@ -63,7 +66,8 @@ function renderClientItem(
     searchQuery: string,
     baseUrl: string,
     callbacks: ClientCallbacks,
-    statusConfig: Record<ClientStatus, StatusConfig>
+    statusConfig: Record<ClientStatus, StatusConfig>,
+    allowedStatuses: string[]
 ): HTMLElement {
     const config = statusConfig[client.status] || STATUS_CONFIG[client.status];
 
@@ -115,7 +119,12 @@ function renderClientItem(
     item.appendChild(nameWrapper);
 
     // 3. Кастомный селект статуса с SVG-иконками из единого центра
-    const dropdown = createCustomStatusSelect(client, callbacks.onStatusChange, statusConfig);
+    const dropdown = createCustomStatusSelect(
+        client,
+        callbacks.onStatusChange,
+        statusConfig,
+        allowedStatuses
+    );
     item.appendChild(dropdown);
 
     // ==== ЛОГИКА УДЕРЖАНИЯ ДЛЯ УДАЛЕНИЯ ====
@@ -172,7 +181,8 @@ function renderClientItem(
 function createCustomStatusSelect(
     client: Client,
     onStatusChange: (id: string, status: ClientStatus) => void,
-    statusConfig: Record<ClientStatus, StatusConfig>
+    statusConfig: Record<ClientStatus, StatusConfig>,
+    allowedStatuses: string[]
 ): HTMLElement {
     const currentConfig = statusConfig[client.status] || STATUS_CONFIG[client.status];
 
@@ -192,7 +202,11 @@ function createCustomStatusSelect(
     const menu = document.createElement('div');
     menu.className = 'custom-status-select__menu';
 
-    STATUS_ORDER.forEach((status) => {
+    const availableStatuses = STATUS_ORDER.filter(
+        (status) => allowedStatuses.includes(status) || status === client.status
+    );
+
+    availableStatuses.forEach((status) => {
         const cfg = statusConfig[status] || STATUS_CONFIG[status];
         const option = document.createElement('button');
         option.type = 'button';
