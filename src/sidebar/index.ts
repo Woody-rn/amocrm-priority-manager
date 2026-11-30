@@ -137,6 +137,10 @@ class SidebarApp {
                     if (needsRerender && this.filtersController) {
                         this.filtersController.render(this.allClients);
                     }
+                },
+                onExpandChange: async (state) => {
+                    this.filterState = state;
+                    await saveFilterState(state);
                 }
             },
             this.allowedStatuses,

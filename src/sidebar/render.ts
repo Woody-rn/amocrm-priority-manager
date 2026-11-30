@@ -9,11 +9,15 @@ export interface ClientCallbacks {
     onDelete: (id: string) => void;
 }
 
+const BATCH_SIZE = 20;
+const containerObservers = new WeakMap<HTMLElement, IntersectionObserver>();
 let globalListenersBound = false;
 
 function closeAllStatusDropdowns(): void {
     document.querySelectorAll('.custom-status-select.is-open').forEach((el) => {
         el.classList.remove('is-open');
+        const menu = el.querySelector('.custom-status-select__menu');
+        if (menu) menu.innerHTML = '';
     });
 }
 
@@ -36,6 +40,12 @@ export function renderClients(
         globalListenersBound = true;
     }
 
+    const prevObserver = containerObservers.get(container);
+    if (prevObserver) {
+        prevObserver.disconnect();
+        containerObservers.delete(container);
+    }
+
     container.innerHTML = '';
 
     if (clients.length === 0) {
@@ -52,11 +62,55 @@ export function renderClients(
         (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     );
 
-    sorted.forEach((client) => {
-        container.appendChild(
-            renderClientItem(client, searchQuery, baseUrl, callbacks, statusConfig, allowedStatuses)
+    let renderedCount = 0;
+
+    const renderNextBatch = () => {
+        const batch = sorted.slice(renderedCount, renderedCount + BATCH_SIZE);
+        if (batch.length === 0) return;
+
+        const fragment = document.createDocumentFragment();
+        batch.forEach((client) => {
+            fragment.appendChild(
+                renderClientItem(client, searchQuery, baseUrl, callbacks, statusConfig, allowedStatuses)
+            );
+        });
+
+        container.appendChild(fragment);
+        renderedCount += batch.length;
+    };
+
+    // Отрисовываем первые 20 карточек
+    renderNextBatch();
+
+    if (renderedCount < sorted.length) {
+        const sentinel = document.createElement('div');
+        sentinel.className = 'clients-sentinel';
+        sentinel.innerHTML = `${getIcon('loading', 14)} <span>Загрузка...</span>`;
+        container.appendChild(sentinel);
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (!entries[0]?.isIntersecting) return;
+
+                sentinel.remove();
+                renderNextBatch();
+
+                if (renderedCount < sorted.length) {
+                    container.appendChild(sentinel);
+                } else {
+                    observer.disconnect();
+                    containerObservers.delete(container);
+                }
+            },
+            {
+                root: container,
+                rootMargin: '80px'
+            }
         );
-    });
+
+        containerObservers.set(container, observer);
+        observer.observe(sentinel);
+    }
 }
 
 // ====RENDER CLIENT ITEM=====================================
@@ -118,7 +172,7 @@ function renderClientItem(
     nameWrapper.appendChild(name);
     item.appendChild(nameWrapper);
 
-    // 3. Кастомный селект статуса с SVG-иконками из единого центра
+    // 3. Кастомный селект статуса (ленивое наполнение при клике)
     const dropdown = createCustomStatusSelect(
         client,
         callbacks.onStatusChange,
@@ -202,34 +256,37 @@ function createCustomStatusSelect(
     const menu = document.createElement('div');
     menu.className = 'custom-status-select__menu';
 
-    const availableStatuses = STATUS_ORDER.filter(
-        (status) => allowedStatuses.includes(status) || status === client.status
-    );
+    const populateMenu = () => {
+        menu.innerHTML = '';
+        const availableStatuses = STATUS_ORDER.filter(
+            (status) => allowedStatuses.includes(status) || status === client.status
+        );
 
-    availableStatuses.forEach((status) => {
-        const cfg = statusConfig[status] || STATUS_CONFIG[status];
-        const option = document.createElement('button');
-        option.type = 'button';
-        option.className = 'custom-status-select__option';
-        if (status === client.status) {
-            option.classList.add('is-selected');
-        }
-
-        option.innerHTML = `
-            ${getStatusIconBox(cfg, 18, 11)}
-            <span class="custom-status-select__option-text">${escapeHtml(cfg.fullLabel)}</span>
-        `;
-
-        option.addEventListener('click', (e) => {
-            e.stopPropagation();
-            wrapper.classList.remove('is-open');
-            if (status !== client.status) {
-                onStatusChange(client.id, status);
+        availableStatuses.forEach((status) => {
+            const cfg = statusConfig[status] || STATUS_CONFIG[status];
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'custom-status-select__option';
+            if (status === client.status) {
+                option.classList.add('is-selected');
             }
-        });
 
-        menu.appendChild(option);
-    });
+            option.innerHTML = `
+                ${getStatusIconBox(cfg, 18, 11)}
+                <span class="custom-status-select__option-text">${escapeHtml(cfg.fullLabel)}</span>
+            `;
+
+            option.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeAllStatusDropdowns();
+                if (status !== client.status) {
+                    onStatusChange(client.id, status);
+                }
+            });
+
+            menu.appendChild(option);
+        });
+    };
 
     trigger.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -237,6 +294,7 @@ function createCustomStatusSelect(
         closeAllStatusDropdowns();
 
         if (!wasOpen) {
+            populateMenu();
             wrapper.classList.add('is-open');
 
             const triggerRect = trigger.getBoundingClientRect();

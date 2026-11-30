@@ -120,6 +120,10 @@ export interface StatusBadgeOptions {
   isDarkTheme?: boolean;
 }
 
+const iconHtmlCache = new Map<string, string>();
+const statusBoxHtmlCache = new Map<string, string>();
+const statusBadgeHtmlCache = new Map<string, string>();
+
 function normalizeIconOptions(options?: number | IconOptions): IconOptions {
   if (typeof options === 'number') {
     return { size: options };
@@ -175,7 +179,14 @@ export function createIconElement(name: IconName, options?: number | IconOptions
 }
 
 export function getIcon(name: IconName, options?: number | IconOptions): string {
-  return createIconElement(name, options).outerHTML;
+  const opts = normalizeIconOptions(options);
+  const cacheKey = `${name}|${opts.size ?? 14}|${opts.strokeWidth ?? ''}|${opts.color ?? ''}|${opts.className ?? ''}`;
+  const cached = iconHtmlCache.get(cacheKey);
+  if (cached) return cached;
+
+  const html = createIconElement(name, opts).outerHTML;
+  iconHtmlCache.set(cacheKey, html);
+  return html;
 }
 
 export function getStatusIconBox(
@@ -220,6 +231,10 @@ export function getStatusIconBox(
   }
 
   const { boxSize, iconSize, isDarkTheme } = boxOpts;
+  const cacheKey = `${icon}|${color}|${boxSize}|${iconSize}|${isDarkTheme ? 1 : 0}`;
+  const cached = statusBoxHtmlCache.get(cacheKey);
+  if (cached) return cached;
+
   const readableColor = getAccessibleAccentColor(color, isDarkTheme, 4.5);
 
   const box = document.createElement('span');
@@ -239,7 +254,9 @@ export function getStatusIconBox(
   const svg = createIconElement(icon, { size: iconSize, color: readableColor });
   box.appendChild(svg);
 
-  return box.outerHTML;
+  const html = box.outerHTML;
+  statusBoxHtmlCache.set(cacheKey, html);
+  return html;
 }
 
 export function getStatusBadge(
@@ -249,6 +266,11 @@ export function getStatusBadge(
   const iconSize = options?.iconSize ?? 14;
   const fontSize = options?.fontSize ?? 12;
   const isDarkTheme = options?.isDarkTheme ?? detectDarkTheme();
+
+  const cacheKey = `${config.icon}|${config.color}|${config.label}|${iconSize}|${fontSize}|${isDarkTheme ? 1 : 0}`;
+  const cached = statusBadgeHtmlCache.get(cacheKey);
+  if (cached) return cached;
+
   const readableColor = getAccessibleAccentColor(config.color, isDarkTheme, 4.5);
 
   const badge = document.createElement('span');
@@ -274,7 +296,9 @@ export function getStatusBadge(
   badge.appendChild(svg);
   badge.appendChild(text);
 
-  return badge.outerHTML;
+  const html = badge.outerHTML;
+  statusBadgeHtmlCache.set(cacheKey, html);
+  return html;
 }
 
 export function injectDataIcons(root: ParentNode = document): void {

@@ -12,6 +12,7 @@ export interface FilterState {
 
 export interface FilterCallbacks {
     onChange: (state: FilterState, needsRerender: boolean) => void;
+    onExpandChange?: (state: FilterState) => void;
 }
 
 // ====FILTERS CONTROLLER=====================================
@@ -21,6 +22,7 @@ export class FiltersController {
     private readonly callbacks: FilterCallbacks;
     private readonly allowedStatuses: string[];
     private readonly statusConfig: Record<ClientStatus, StatusConfig>;
+    private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
     constructor(
         private readonly container: HTMLElement,
@@ -37,6 +39,12 @@ export class FiltersController {
 
     render(allClients: Client[]): void {
         this.container.innerHTML = '';
+
+        // Предварительный подсчёт клиентов по статусам за один проход
+        const countsByStatus = new Map<ClientStatus, number>();
+        for (const client of allClients) {
+            countsByStatus.set(client.status, (countsByStatus.get(client.status) ?? 0) + 1);
+        }
 
         // ====ПОИСК==========================================
         const searchWrapper = document.createElement('div');
@@ -57,10 +65,21 @@ export class FiltersController {
         searchInput.addEventListener('input', () => {
             this.state.searchQuery = searchInput.value;
             clearBtn.style.display = searchInput.value ? 'flex' : 'none';
-            this.callbacks.onChange(this.state, false);
+
+            if (this.searchDebounceTimer) {
+                clearTimeout(this.searchDebounceTimer);
+            }
+            this.searchDebounceTimer = setTimeout(() => {
+                this.searchDebounceTimer = null;
+                this.callbacks.onChange(this.state, false);
+            }, 150);
         });
 
         clearBtn.addEventListener('click', () => {
+            if (this.searchDebounceTimer) {
+                clearTimeout(this.searchDebounceTimer);
+                this.searchDebounceTimer = null;
+            }
             searchInput.value = '';
             this.state.searchQuery = '';
             clearBtn.style.display = 'none';
@@ -115,9 +134,10 @@ export class FiltersController {
             const label = document.createElement('span');
             label.className = 'filters-group__label';
 
-            const groupCount = allClients.filter((c) =>
-                groupStatuses.includes(c.status)
-            ).length;
+            const groupCount = groupStatuses.reduce(
+                (sum, st) => sum + (countsByStatus.get(st) ?? 0),
+                0
+            );
 
             label.innerHTML = `
                 <span class="filters-group__title">${GROUP_LABELS[group]}</span>
@@ -167,9 +187,7 @@ export class FiltersController {
 
                 const count = document.createElement('span');
                 count.className = 'filters-group__item-count';
-                count.textContent = String(
-                    allClients.filter((c) => c.status === status).length
-                );
+                count.textContent = String(countsByStatus.get(status) ?? 0);
 
                 row.appendChild(itemCheckbox);
                 row.appendChild(icon);
@@ -178,7 +196,7 @@ export class FiltersController {
                 items.appendChild(row);
             });
 
-            // Клик по всей строке заголовка (слову, пустому месту или стрелке) раскрывает/сворачивает группу
+            // Клик по заголовку группы только раскрывает/сворачивает аккордеон без перерисовки списка
             header.addEventListener('click', (e) => {
                 if ((e.target as HTMLElement).closest('.filters-group__checkbox')) return;
 
@@ -196,7 +214,11 @@ export class FiltersController {
                     items.style.display = 'flex';
                 }
 
-                this.callbacks.onChange(this.state, false);
+                if (this.callbacks.onExpandChange) {
+                    this.callbacks.onExpandChange(this.state);
+                } else {
+                    this.callbacks.onChange(this.state, false);
+                }
             });
 
             groupDiv.appendChild(items);
@@ -223,6 +245,8 @@ export class FiltersController {
 // ====FILTER LOGIC===========================================
 
 export function applyFilters(clients: Client[], state: FilterState, allowedStatuses: string[]): Client[] {
+    const query = state.searchQuery.toLowerCase().trim();
+
     return clients.filter((client) => {
         if (!allowedStatuses.includes(client.status)) {
             return false;
@@ -232,8 +256,7 @@ export function applyFilters(clients: Client[], state: FilterState, allowedStatu
             return false;
         }
 
-        if (state.searchQuery.trim()) {
-            const query = state.searchQuery.toLowerCase().trim();
+        if (query) {
             const fields = [
                 client.name,
                 client.parserCompanyName,
