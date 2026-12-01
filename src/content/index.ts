@@ -1,6 +1,6 @@
-import type { Client, ClientStatus, StatusConfig } from '../shared/types';
+import type { ClientStatus, StatusConfig } from '../shared/types';
 import type { PageType } from '../shared/constants';
-import { STORAGE_KEYS, URL_PATTERNS, SIDEBAR_DEFAULT_WIDTH, SELECTORS } from '../shared/constants';
+import { STORAGE_KEYS, URL_PATTERNS, SIDEBAR_DEFAULT_WIDTH } from '../shared/constants';
 import { STATUS_ORDER } from '../shared/statuses';
 import { StorageService } from '../shared/storage';
 import { SettingsService } from '../shared/settings';
@@ -13,10 +13,11 @@ import { QuickPanel } from './quick-panel';
 import { SidebarHandle } from './sidebar-handle';
 import { ExtractorFactory } from './extractors/ExtractorFactory';
 import type { IClientExtractor } from './extractors/IClientExtractor';
-import { EnrichmentExtractor } from './extractors/EnrichmentExtractor';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { groupListRowsByDate } from './date-grouper';
 import { AiPanel } from './ai-panel';
+import { AmoApiService } from '../shared/amo-api.service';
+import { SyncToast } from './sync-toast';
 
 class ContentApp {
     private storage = new StorageService();
@@ -27,13 +28,17 @@ class ContentApp {
         this.handleStatusSelect(leadId, clientName, status)
     );
     private diag = new DiagnosticsService('content');
-    private enrichmentExtractor = new EnrichmentExtractor();
     private aiPanel = new AiPanel();
 
     private extractor: IClientExtractor | null = null;
     private resolver: StatusResolver | null = null;
     private domObserver: MutationObserver | null = null;
     private pageLoaderObserver: MutationObserver | null = null;
+
+    private amoApi = new AmoApiService();
+    private syncToast = new SyncToast();
+    private isApiSyncing = false;
+
 
     // Настройки
     private highlightedStatuses: string[] = [];
@@ -59,6 +64,9 @@ class ContentApp {
         await this.createHandle();
         this.diag.log('Handle created');
         await this.refresh();
+        void this.checkAndRunAutoSync();
+        this.setupWindowMessageListener();
+
         this.diag.log('Initial refresh done');
         this.startDomObserver();
         this.startPageLoaderObserver();
@@ -155,12 +163,6 @@ class ContentApp {
 
             this.extractor = ExtractorFactory.create(pageType);
 
-            if (pageType === 'todo') {
-                await this.collectNewClients();
-            } else if (pageType === 'leadsList') {
-                await this.enrichFromLeadsList();
-            }
-
             const clients = await this.storage.getAllClients();
             const indexes = buildClientIndexes(clients);
             this.resolver = new StatusResolver(indexes, pageType);
@@ -231,42 +233,6 @@ class ContentApp {
             setTimeout(() => {
                 this.startDomObserver();
             }, 50);
-        }
-    }
-
-    private async collectNewClients(): Promise<void> {
-        if (!this.extractor) return;
-        if (!document.querySelector(SELECTORS.todoPageMarker)) return;
-
-        const elements = this.extractor.findElements();
-        const newClients: Client[] = [];
-
-        for (const element of elements) {
-            if (!element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
-
-            const container = element.closest('.content-table, #list_table');
-            if (container && !container.contains(element)) continue;
-
-            const leadId = extractLeadIdFromElement(element);
-            if (leadId && newClients.some((c) => c.leadId === leadId)) continue;
-
-            const client = this.extractor.extractClient(element);
-            if (client) newClients.push(client);
-        }
-
-        if (newClients.length > 0) {
-            await this.storage.saveNewClients(newClients);
-        }
-    }
-
-    private async enrichFromLeadsList(): Promise<void> {
-        const elements = this.enrichmentExtractor.findElements();
-        const data = elements
-            .map((el) => this.enrichmentExtractor.extractData(el))
-            .filter((d): d is NonNullable<typeof d> => d !== null);
-
-        if (data.length > 0) {
-            await this.storage.enrichClients(data);
         }
     }
 
@@ -407,11 +373,17 @@ class ContentApp {
         if (client) {
             client.status = status;
             await this.storage.saveClient(client);
-        } else if (element && this.extractor) {
-            const newClient = this.extractor.extractClient(element);
-            if (newClient) {
-                newClient.status = status;
-                await this.storage.saveClient(newClient);
+        } else {
+            const apiClient = await this.amoApi.fetchSingleDeal(targetLeadId);
+            if (apiClient) {
+                apiClient.status = status;
+                await this.storage.saveClient(apiClient);
+            } else if (element && this.extractor) {
+                const newClient = this.extractor.extractClient(element);
+                if (newClient) {
+                    newClient.status = status;
+                    await this.storage.saveClient(newClient);
+                }
             }
         }
 
@@ -419,10 +391,10 @@ class ContentApp {
     }
 
     private detectPage(): PageType | null {
-        if (document.querySelector(SELECTORS.todoPageMarker)) return 'todo';
         if (document.querySelector('textarea#person_n')) return 'leadsDetail';
         return this.detectPageByUrl(location.href);
     }
+
 
     private detectPageByUrl(url: string): PageType | null {
         if (URL_PATTERNS.todo.test(url)) return 'todo';
@@ -478,6 +450,72 @@ class ContentApp {
         }
         this.quickPanel.setTheme(resolvedTheme);
     }
+
+    private async checkAndRunAutoSync(): Promise<void> {
+        const [clients, storageData, settings] = await Promise.all([
+            this.storage.getAllClients(),
+            chrome.storage.local.get([STORAGE_KEYS.lastApiSyncAt, 'amoSyncLockUntil']),
+            this.settingsService.getSettings()
+        ]);
+
+        const lockUntil = (storageData.amoSyncLockUntil as number) || 0;
+        if (Date.now() < lockUntil) return;
+
+        const lastSync = (storageData[STORAGE_KEYS.lastApiSyncAt] as number) || 0;
+        const isInitialLoad = clients.length === 0 || lastSync === 0;
+
+        const intervalHours = settings.syncIntervalHours ?? 12;
+        const intervalMs = intervalHours * 60 * 60 * 1000;
+        const isExpired = intervalHours > 0 && Date.now() - lastSync > intervalMs;
+
+        if (isInitialLoad || isExpired) {
+            await chrome.storage.local.set({ amoSyncLockUntil: Date.now() + 60_000 });
+            try {
+                await this.syncDealsViaApi(isInitialLoad);
+            } finally {
+                await chrome.storage.local.remove('amoSyncLockUntil');
+            }
+        }
+    }
+
+    public async syncDealsViaApi(showUi: boolean): Promise<void> {
+        if (this.isApiSyncing) return;
+        this.isApiSyncing = true;
+
+        try {
+            if (showUi) {
+                this.syncToast.showProgress('Загрузка базы сделок из amoCRM...');
+            }
+
+            const deals = await this.amoApi.fetchAllActiveDeals((msg) => {
+                if (showUi) this.syncToast.showProgress(msg);
+            });
+
+            await this.storage.saveNewClients(deals);
+            await chrome.storage.local.set({ [STORAGE_KEYS.lastApiSyncAt]: Date.now() });
+            await this.refresh();
+
+            if (showUi) {
+                this.syncToast.showSuccess(`База готова (${deals.length} сделок). Можно работать!`);
+            }
+        } catch (e) {
+            this.diag.error('API sync failed', e);
+            if (showUi) {
+                this.syncToast.showError(`Ошибка загрузки: ${(e as Error).message}`);
+            }
+        } finally {
+            this.isApiSyncing = false;
+        }
+    }
+
+    private setupWindowMessageListener(): void {
+        window.addEventListener('message', (event) => {
+            if (event.data?.type === 'AMO_MANUAL_SYNC') {
+                void this.syncDealsViaApi(true);
+            }
+        });
+    }
+
 }
 
 // ====BOOTSTRAP===============================================

@@ -1533,10 +1533,11 @@ body.theme-dark .feature-onboarding-title svg {
 
 .settings-inline-row {
     display: grid;
-    grid-template-columns: 1fr 200px auto;
+    grid-template-columns: 1fr 160px 185px auto;
     gap: 12px;
     align-items: end;
 }
+
 
 .settings-inline-row .options-field {
     margin-bottom: 0;

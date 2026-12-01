@@ -449,3 +449,47 @@ body.theme-dark .priority-deal-count {
 .ai-apply-btn {
     width: 100%;
 }
+/* ====SYNC TOAST============================================= */
+.amo-sync-toast {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    z-index: 2147483647;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    animation: slideInRight 0.25s ease-out;
+}
+
+.amo-sync-toast--loading {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+}
+
+.amo-sync-toast--loading svg {
+    animation: amo-spin 1s linear infinite;
+}
+
+.amo-sync-toast--success {
+    background: #14532d;
+    color: #f0fdf4;
+    border: 1px solid #22c55e;
+}
+
+.amo-sync-toast--error {
+    background: #7f1d1d;
+    color: #fef2f2;
+    border: 1px solid #ef4444;
+}
+
+@keyframes amo-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}

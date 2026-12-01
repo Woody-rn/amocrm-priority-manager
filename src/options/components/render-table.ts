@@ -33,8 +33,8 @@ function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>
 
         // Компания
         { key: 'companyUrl', label: 'Компания', visible: true, sortable: false },
-        { key: 'parserCompanyName', label: 'Компания (парс.)', visible: true, sortable: true },
-        { key: 'originalCompanyName', label: 'Компания (ориг.)', visible: false, sortable: true },
+        { key: 'originalCompanyName', label: 'Название компании', visible: true, sortable: true },
+        { key: 'parserCompanyName', label: 'Компания (парс.)', visible: false, sortable: true },
         { key: 'originalCompanyINN', label: 'ИНН', visible: true, sortable: true },
 
         // Ссылки и ИИ

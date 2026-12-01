@@ -16,10 +16,6 @@ export const SELECTORS = {
     todo: 'a.js-navigate-link[href*="/leads/detail/"]',
     leadsList: 'a.js-navigate-link[href*="/leads/detail/"]',
     leadsDetail: 'textarea#person_n',
-
-    // Железобетонный маркер страницы и сделок (проверены на реальном DOM)
-    todoPageMarker: 'a.list-top-nav__icon-button_active[href*="/todo/list/"]',
-    leadsListMarker: 'a.list-top-nav__icon-button_active[href^="/leads/list/"]'
 } as const;
 
 // ====CHROME STORAGE==========================================
@@ -39,7 +35,8 @@ export const STORAGE_KEYS = {
     highlightedStatuses: 'highlightedStatuses',
     quickFilterStatuses: 'quickFilterStatuses',
     groupTasksByDate: 'groupTasksByDate',
-    customStatusColors: 'customStatusColors'
+    customStatusColors: 'customStatusColors',
+    lastApiSyncAt: 'lastApiSyncAt'
 } as const;
 
 // ====SIDEBAR HANDLE (ручка "Панель")========================

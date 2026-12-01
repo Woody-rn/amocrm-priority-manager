@@ -40,13 +40,15 @@ export class StatusResolver {
     getOtherDealsCount(client: Client, currentFunnel: string | null): number {
         if (!client) return 0;
 
-        // Формируем ключ так же, как в индексах
         let companyKey: string | null = null;
         if (client.originalCompanyINN) {
             companyKey = `inn_${client.originalCompanyINN}`;
+        } else if (client.originalCompanyName) {
+            companyKey = `orig_${client.originalCompanyName.toLowerCase().trim()}`;
         } else if (client.parserCompanyName) {
             companyKey = `name_${client.parserCompanyName.toLowerCase().trim()}`;
         }
+
 
         if (!companyKey) return 0;
 

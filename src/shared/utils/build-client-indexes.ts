@@ -19,9 +19,12 @@ export function buildClientIndexes(clients: Client[]): ClientIndexes {
         let companyKey: string | null = null;
         if (client.originalCompanyINN) {
             companyKey = `inn_${client.originalCompanyINN}`;
+        } else if (client.originalCompanyName) {
+            companyKey = `orig_${client.originalCompanyName.toLowerCase().trim()}`;
         } else if (client.parserCompanyName) {
             companyKey = `name_${client.parserCompanyName.toLowerCase().trim()}`;
         }
+
 
         if (companyKey) {
             const existing = byCompany.get(companyKey) || [];

@@ -7,13 +7,15 @@ export interface AppSettings {
     theme: Theme;
     diagnosticsEnabled: boolean;
     highlightOpacity: number;
+    syncIntervalHours: number;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
     baseUrl: '',
     theme: 'system',
     diagnosticsEnabled: false,
-    highlightOpacity: 0.15
+    highlightOpacity: 0.15,
+    syncIntervalHours: 12
 };
 
 export class SettingsService {

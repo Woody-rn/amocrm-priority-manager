@@ -77,3 +77,12 @@ export function extractLeadIdFromElement(element: HTMLElement): string | null {
     const match = location.href.match(/\/leads\/detail\/(\d+)/);
     return match ? match[1] : null;
 }
+
+/**
+ * Извлечение названия компании из названия сделки (убираем продукт в конце).
+ */
+export function extractParserCompanyName(fullName: string): string {
+    return fullName
+        .replace(/\s*-\s*(nanoCAD|нанокад|норма|Norma|NormaCS|техэкспорт).*$/i, '')
+        .trim();
+}

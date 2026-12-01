@@ -91,3 +91,13 @@ export interface TableColumn {
 export interface TableSettings {
     visibleColumns: string[];
 }
+
+// ====ОБОГАЩЕНИЕ ДАННЫХ======================================
+
+export interface EnrichmentData {
+    leadId: string;
+    originalCompanyName: string | null;
+    originalCompanyINN: string | null;
+    companyUrl: string | null;
+}
+

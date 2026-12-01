@@ -2,7 +2,11 @@ import type { Client } from '../../shared/types';
 import type { IClientExtractor } from './IClientExtractor';
 import { SELECTORS } from '../../shared/constants';
 import { createClient } from '../../shared/storage';
-import { extractNameFromElement, extractLeadIdFromElement } from '../../shared/utils/parsers';
+import {
+    extractNameFromElement,
+    extractLeadIdFromElement,
+    extractParserCompanyName
+} from '../../shared/utils/parsers';
 
 export class ListClientExtractor implements IClientExtractor {
     constructor(private pageType: 'todo' | 'leadsList') {}
@@ -18,7 +22,7 @@ export class ListClientExtractor implements IClientExtractor {
 
         const leadId = extractLeadIdFromElement(element);
         const leadUrl = leadId ? `/leads/detail/${leadId}` : null;
-        const parserCompanyName = this.extractCompanyName(name);
+        const parserCompanyName = extractParserCompanyName(name);
 
         const directionAndFunnel = this.pageType === 'todo'
             ? this.extractDirectionAndFunnel(element)
@@ -32,20 +36,13 @@ export class ListClientExtractor implements IClientExtractor {
             parserCompanyName,
             originalCompanyName: null,
             originalCompanyINN: null,
-            companyUrl: null,                  // <-- новое
+            companyUrl: null,
             directionAndFunnel,
-            // ====ИИ-ПОЛЯ (пустые при создании)====
             description: null,
             aiRecommendedStatus: null,
             aiScore: null,
             aiLastAnalyzedAt: null
         });
-    }
-
-    private extractCompanyName(fullName: string): string {
-        return fullName
-            .replace(/\s*-\s*(nanoCAD|нанокад|норма|Norma|NormaCS|техэксперт).*$/i, '')
-            .trim();
     }
 
     private extractDirectionAndFunnel(element: HTMLElement): string | null {

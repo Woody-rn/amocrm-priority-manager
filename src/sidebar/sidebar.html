@@ -24,11 +24,17 @@
 
     <!-- Клиенты -->
     <section class="sidebar-section sidebar-section--grow">
-        <h2 class="sidebar-section__title" style="display: flex; align-items: center; gap: 6px;">
-            <span data-icon="users" data-icon-size="14"></span> Клиенты
-        </h2>
+        <div class="sidebar-clients-header">
+            <h2 class="sidebar-section__title" style="display: flex; align-items: center; gap: 6px; margin: 0;">
+                <span data-icon="users" data-icon-size="14"></span> Клиенты
+            </h2>
+            <button id="syncDealsBtn" type="button" class="sidebar-sync-btn" title="Синхронизировать сделки с amoCRM">
+                <span data-icon="statusRenewal" data-icon-size="13"></span> Синхронизировать
+            </button>
+        </div>
         <div id="clientsList" class="clients-list"></div>
     </section>
+
 </div>
 
 <script type="module" src="index.js"></script>

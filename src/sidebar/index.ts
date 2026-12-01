@@ -72,6 +72,11 @@ class SidebarApp {
 
         this.statusConfig = await this.statusConfigService.getConfig();
 
+        document.getElementById('syncDealsBtn')?.addEventListener('click', () => {
+            window.parent.postMessage({ type: 'AMO_MANUAL_SYNC' }, '*');
+        });
+
+
         // Загружаем профиль статусов
         const profileRes = await chrome.storage.local.get(STORAGE_KEYS.highlightedStatuses);
         this.allowedStatuses = (profileRes[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];

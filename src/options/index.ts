@@ -90,6 +90,9 @@ class OptionsApp {
         const settings = await this.settingsService.getSettings();
         this.draftHighlightOpacity = settings.highlightOpacity ?? 0.15;
 
+        const syncIntervalSelect = document.getElementById('syncIntervalSelect') as HTMLSelectElement;
+        if (syncIntervalSelect) syncIntervalSelect.value = String(settings.syncIntervalHours ?? 12);
+
         const baseUrlInput = document.getElementById('baseUrlInput') as HTMLInputElement;
         if (baseUrlInput) baseUrlInput.value = settings.baseUrl || window.location.origin;
 
@@ -327,12 +330,15 @@ class OptionsApp {
         const baseUrlInput = document.getElementById('baseUrlInput') as HTMLInputElement;
         const themeSelect = document.getElementById('themeSelect') as HTMLSelectElement;
         const diagCheckbox = document.getElementById('diagnosticsEnabled') as HTMLInputElement;
+        const syncIntervalSelect = document.getElementById('syncIntervalSelect') as HTMLSelectElement;
 
         await this.settingsService.saveSettings({
             baseUrl: baseUrlInput.value.trim(),
             theme: themeSelect.value as Theme,
-            diagnosticsEnabled: diagCheckbox.checked
+            diagnosticsEnabled: diagCheckbox.checked,
+            syncIntervalHours: Number(syncIntervalSelect?.value ?? 12)
         });
+
 
         this.diag.setEnabled(diagCheckbox.checked);
         await applyTheme();

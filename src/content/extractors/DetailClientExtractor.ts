@@ -2,7 +2,11 @@ import type { Client } from '../../shared/types';
 import type { IClientExtractor } from './IClientExtractor';
 import { SELECTORS } from '../../shared/constants';
 import { createClient } from '../../shared/storage';
-import { extractNameFromElement, extractLeadIdFromElement } from '../../shared/utils/parsers';
+import {
+    extractNameFromElement,
+    extractLeadIdFromElement,
+    extractParserCompanyName
+} from '../../shared/utils/parsers';
 
 export class DetailClientExtractor implements IClientExtractor {
     findElements(): HTMLElement[] {
@@ -16,7 +20,7 @@ export class DetailClientExtractor implements IClientExtractor {
         const leadId = extractLeadIdFromElement(element);
         const leadUrl = leadId ? `/leads/detail/${leadId}` : null;
 
-        const parserCompanyName = this.extractParserCompanyName(name);
+        const parserCompanyName = extractParserCompanyName(name);
         const originalCompanyName = this.extractOriginalCompanyName();
         const originalCompanyINN = this.extractINN();
         const companyUrl = this.extractCompanyUrl();
@@ -29,20 +33,13 @@ export class DetailClientExtractor implements IClientExtractor {
             parserCompanyName,
             originalCompanyName,
             originalCompanyINN,
-            companyUrl,                        // <-- новое
+            companyUrl,
             directionAndFunnel: null,
-            // ====ИИ-ПОЛЯ (пустые при создании)====
             description: null,
             aiRecommendedStatus: null,
             aiScore: null,
             aiLastAnalyzedAt: null
         });
-    }
-
-    private extractParserCompanyName(fullName: string): string {
-        return fullName
-            .replace(/\s*-\s*(nanoCAD|нанокад|норма|Norma|NormaCS|техэкспорт).*$/i, '')
-            .trim();
     }
 
     private extractOriginalCompanyName(): string | null {

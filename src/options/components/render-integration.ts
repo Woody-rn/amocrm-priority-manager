@@ -1,225 +1,104 @@
 import { SELECTORS } from '../../shared/constants';
 
-const t = (key: string) => chrome.i18n.getMessage(key);
-
 export function renderIntegration(container: HTMLElement): void {
     container.innerHTML = '';
 
-    // ====1. КАРТА СТРАНИЦ=====================================
+    // ==== 1. СИНХРОНИЗАЦИЯ ДАННЫХ (API v4) ====
+    const apiSection = document.createElement('section');
+    apiSection.className = 'help-section';
+    apiSection.innerHTML = `
+        <h2>Синхронизация данных (amoCRM REST API v4)</h2>
+        <p class="help-tech-intro">
+            Сбор и обогащение базы выполняются напрямую через внутренний API amoCRM из контекста авторизованной вкладки (<code>src/shared/amo-api.service.ts</code>), независимо от настроек колонок в таблицах.
+        </p>
+
+        <div class="help-tech-list">
+            <div class="help-tech-item help-tech-item--success">
+                <div class="help-tech-header">GET /api/v4/account и /api/v4/leads/pipelines</div>
+                <div class="help-tech-desc">
+                    Определение <code>current_user_id</code> текущего менеджера и загрузка справочника воронок и этапов для формирования поля <code>directionAndFunnel</code>.
+                </div>
+            </div>
+
+            <div class="help-tech-item help-tech-item--info">
+                <div class="help-tech-header">GET /api/v4/leads?filter[responsible_user_id][]=...&with=companies&limit=250</div>
+                <div class="help-tech-desc">
+                    Пакетная выгрузка всех активных сделок ответственного (исключая закрытые статусы <code>142</code> и <code>143</code>) с паузой 250 мс между страницами и блокировкой <code>amoSyncLockUntil</code> от одновременного запуска в нескольких вкладках.
+                </div>
+            </div>
+
+            <div class="help-tech-item help-tech-item--warning">
+                <div class="help-tech-header">GET /api/v4/companies?filter[id][]=...&limit=250</div>
+                <div class="help-tech-desc">
+                    Пакетная загрузка карточек привязанных компаний для получения точного юридического названия (<code>originalCompanyName</code>), ссылки (<code>companyUrl</code>) и ИНН из поля <code>field_id: 1699317</code> (<code>originalCompanyINN</code>).
+                </div>
+            </div>
+        </div>
+    `;
+    container.appendChild(apiSection);
+
+    // ==== 2. КАРТА DOM-ПОДСВЕТКИ ====
     const pagesSection = document.createElement('section');
     pagesSection.className = 'help-section';
-
     pagesSection.innerHTML = `
-        <h2>${t('integrationPagesTitle')}</h2>
-        <p class="help-tech-intro">${t('integrationPagesIntro')}</p>
+        <h2>Карта DOM-подсветки страниц</h2>
+        <p class="help-tech-intro">
+            DOM-экстракторы используются только для поиска элементов на экране, отрисовки бейджей (<code>Highlighter</code>) и привязки панели быстрого выбора статуса (<code>QuickPanel</code>).
+        </p>
 
         <div class="help-tech-item help-tech-item--success">
-            <div class="help-tech-header">${t('integrationPageTodo')}</div>
+            <div class="help-tech-header">/todo и /leads/list/* — Списки задач и сделок</div>
             <div class="help-tech-desc">
-                ${t('integrationPageTodoDesc')}
-                <br><br>
-                <strong>Селектор:</strong>
-                <code class="help-tech-code">${SELECTORS.todo}</code>
-                <br>
-                <span class="help-tech-small-text">
-                    ${t('integrationSelectorTodoDesc')}
-                </span>
-                <br><br>
-                <strong>Что парсим:</strong> name, leadId, parserCompanyName, directionAndFunnel
+                <strong>Селектор:</strong> <code class="help-tech-code">${SELECTORS.todo}</code><br>
+                <code>leadId</code> извлекается из атрибута <code>href</code>. На <code>/todo</code> сделки вне БД подсвечиваются как <strong>Новый</strong>, на <code>/leads/list</code> — как <strong>Wild</strong>.
             </div>
         </div>
 
         <div class="help-tech-item help-tech-item--info">
-            <div class="help-tech-header">${t('integrationPageDetail')}</div>
+            <div class="help-tech-header">/leads/detail/* — Карточка сделки</div>
             <div class="help-tech-desc">
-                ${t('integrationPageDetailDesc')}
-                <br><br>
-                <strong>Селектор:</strong>
-                <code class="help-tech-code">${SELECTORS.leadsDetail}</code>
-                <br>
-                <span class="help-tech-small-text">
-                    ${t('integrationSelectorDetailDesc')}
-                </span>
-                <br><br>
-                <strong>Что парсим:</strong> name, leadId (из span.tag), originalCompanyName, originalCompanyINN
+                <strong>Селектор:</strong> <code class="help-tech-code">${SELECTORS.leadsDetail}</code><br>
+                <code>leadId</code> извлекается из тега <code>span.tag[title^="#"]</code> или URL страницы. Активирует боковую панель ИИ-анализа (<code>AiPanel</code>).
             </div>
-        </div>
-
-        <div class="help-tech-item help-tech-item--warning">
-            <div class="help-tech-header">${t('integrationPageLeadsList')}</div>
-            <div class="help-tech-desc">
-                ${t('integrationPageLeadsListDesc')}
-                <br><br>
-                <strong>Селектор:</strong>
-                <code class="help-tech-code">${SELECTORS.leadsList}</code>
-                <br>
-                <span class="help-tech-small-text">
-                    ${t('integrationSelectorTodoDesc')}
-                </span>
-                <br><br>
-                <strong>Что парсим:</strong> только обогащение (originalCompanyName, originalCompanyINN) для существующих сделок. Новые сделки не создаются.
-            </div>
-        </div>
-
-        <div class="help-tech-note">
-            <strong>${t('integrationLeadIdNote')}</strong>
         </div>
     `;
     container.appendChild(pagesSection);
 
-    // ====1.5. ИДЕНТИФИКАЦИЯ И СВЯЗЫВАНИЕ СДЕЛОК==============
+    // ==== 3. ИДЕНТИФИКАЦИЯ И СВЯЗЫВАНИЕ СДЕЛОК ====
     const identitySection = document.createElement('section');
     identitySection.className = 'help-section';
-
     identitySection.innerHTML = `
-        <h2>${t('integrationIdentityTitle')}</h2>
-        <p class="help-tech-intro">${t('integrationIdentityDesc')}</p>
+        <h2>Идентификация и связывание сделок</h2>
         <div class="help-tech-list">
             <div class="help-tech-item help-tech-item--success">
-                <div class="help-tech-desc">${t('integrationIdentityLead')}</div>
+                <div class="help-tech-desc">
+                    <strong>Определение статуса сделки:</strong> поиск в локальной БД идёт <strong>строго по уникальному <code>leadId</code></strong>.
+                </div>
             </div>
             <div class="help-tech-item help-tech-item--info">
-                <div class="help-tech-desc">${t('integrationIdentityCompany')}</div>
+                <div class="help-tech-desc">
+                    <strong>Подсчёт других сделок компании (бейдж <code>+N</code>):</strong> сделки группируются по компании по следующему приоритету: <strong>1) ИНН</strong> (<code>originalCompanyINN</code>) → <strong>2) точное название компании из CRM</strong> (<code>originalCompanyName</code>) → <strong>3) очищенное название из заголовка сделки</strong> (<code>parserCompanyName</code>, если компания не привязана). Учитываются только сделки с другим продуктом/воронкой.
+                </div>
             </div>
         </div>
     `;
     container.appendChild(identitySection);
 
 
-    // ====2. ТРЕБОВАНИЯ К НАСТРОЙКЕ AMOCRM====================
-    const requirementsSection = document.createElement('section');
-    requirementsSection.className = 'help-section';
-
-    requirementsSection.innerHTML = `
-        <h2>${t('integrationRequirementsTitle')}</h2>
-        <p class="help-tech-intro">${t('integrationRequirementsIntro')}</p>
-
-        <div class="help-tech-item help-tech-item--success">
-            <div class="help-tech-header">${t('integrationReqTodoTitle')}</div>
-            <div class="help-tech-desc">
-                <ul class="help-tech-list-ul">
-                    <li>${t('integrationReqTodoObject')}</li>
-                    <li>${t('integrationReqTodoFunnel')}</li>
-                </ul>
-            </div>
-        </div>
-
-        <div class="help-tech-item help-tech-item--warning">
-            <div class="help-tech-header">${t('integrationReqListTitle')}</div>
-            <div class="help-tech-desc">
-                <ul class="help-tech-list-ul">
-                    <li>${t('integrationReqListName')}</li>
-                    <li>${t('integrationReqListCompany')}</li>
-                    <li>${t('integrationReqListINN')}</li>
-                </ul>
-            </div>
-        </div>
-    `;
-    container.appendChild(requirementsSection);
-
-    // ====3. МЕХАНИЗМ ОБНОВЛЕНИЯ===============================
+    // ==== 4. МЕХАНИЗМ ОТСЛЕЖИВАНИЯ SPA-ПЕРЕХОДОВ ====
     const lifecycleSection = document.createElement('section');
     lifecycleSection.className = 'help-section';
-
     lifecycleSection.innerHTML = `
-        <h2>${t('integrationLifecycleTitle')}</h2>
-        <p class="help-tech-intro">${t('integrationLifecycleIntro')}</p>
+        <h2>Отслеживание SPA-навигации</h2>
         <div class="help-logic">
             <div class="help-logic-block">
                 <ol class="help-tech-list-ul">
-                    <li>${t('integrationStep1')}</li>
-                    <li>${t('integrationStep2')}</li>
-                    <li>${t('integrationStep3')}</li>
-                    <li>${t('integrationStep4')}</li>
-                    <li>${t('integrationStep5')}</li>
+                    <li><strong>chrome.webNavigation</strong> (<code>background.ts</code>) — перехватывает <code>pushState/replaceState</code> и отправляет <code>urlChanged</code> в content script.</li>
+                    <li><strong>Спиннер #page_change_progress</strong> — отслеживает окончание загрузки страницы по классу <code>stopped</code> и запускает <code>refresh()</code>.</li>
+                    <li><strong>MutationObserver</strong> — страхует появление новых строк таблицы или модального окна карточки сделки (<code>textarea#person_n</code>).</li>
                 </ol>
             </div>
         </div>
     `;
     container.appendChild(lifecycleSection);
-
-    // ====3.5. ЗАЩИТА ОТ ГОНКИ СОСТОЯНИЙ========================
-    const raceSection = document.createElement('section');
-    raceSection.className = 'help-section';
-
-    raceSection.innerHTML = `
-        <h2>${t('integrationRaceTitle')}</h2>
-        <p class="help-tech-intro">${t('integrationRaceDesc')}</p>
-        <div class="help-tech-list">
-            <div class="help-tech-item help-tech-item--success">
-                <div class="help-tech-desc">${t('integrationRaceStep1')}</div>
-            </div>
-            <div class="help-tech-item help-tech-item--success">
-                <div class="help-tech-desc">${t('integrationRaceStep2')}</div>
-            </div>
-            <div class="help-tech-item help-tech-item--success">
-                <div class="help-tech-desc">${t('integrationRaceStep3')}</div>
-            </div>
-        </div>
-    `;
-    container.appendChild(raceSection);
-
-    // ====3.6. НАДЕЖНЫЕ МАРКЕРЫ СТРАНИЦ========================
-    const markerSection = document.createElement('section');
-    markerSection.className = 'help-section';
-
-    markerSection.innerHTML = `
-        <h2>${t('integrationMarkerTitle')}</h2>
-        <p class="help-tech-intro">${t('integrationMarkerDesc')}</p>
-        <div class="help-tech-list">
-            <div class="help-tech-item help-tech-item--info">
-                <div class="help-tech-header">/todo</div>
-                <div class="help-tech-desc">${t('integrationMarkerTodo')}</div>
-            </div>
-            <div class="help-tech-item help-tech-item--info">
-                <div class="help-tech-header">/leads/list/</div>
-                <div class="help-tech-desc">${t('integrationMarkerLeads')}</div>
-            </div>
-            <div class="help-tech-note" style="margin-top: 16px;">
-                ${t('integrationMarkerNote')}
-            </div>
-        </div>
-    `;
-    container.appendChild(markerSection);
-
-    // ====4. ТОЧКИ ОТКАЗА======================================
-    const failuresSection = document.createElement('section');
-    failuresSection.className = 'help-section';
-
-    failuresSection.innerHTML = `
-        <h2>⚠${t('integrationFailuresTitle')}</h2>
-        <div class="help-tech-list">
-            <div class="help-tech-item help-tech-item--danger">
-                <div class="help-tech-header">${t('integrationFailSpinner')}</div>
-                <div class="help-tech-desc">${t('integrationFailSpinnerDesc')}</div>
-            </div>
-            <div class="help-tech-item help-tech-item--danger">
-                <div class="help-tech-header">${t('integrationFailSelectors')}</div>
-                <div class="help-tech-desc">${t('integrationFailSelectorsDesc')}</div>
-            </div>
-            <div class="help-tech-item help-tech-item--danger">
-                <div class="help-tech-header">${t('integrationFailContainer')}</div>
-                <div class="help-tech-desc">${t('integrationFailContainerDesc')}</div>
-            </div>
-            <div class="help-tech-item help-tech-item--danger">
-                <div class="help-tech-header">${t('integrationFailTitle')}</div>
-                <div class="help-tech-desc">${t('integrationFailTitleDesc')}</div>
-            </div>
-        </div>
-    `;
-    container.appendChild(failuresSection);
-
-    // ====5. ДИАГНОСТИКА=======================================
-    const diagSection = document.createElement('section');
-    diagSection.className = 'help-section';
-
-    diagSection.innerHTML = `
-        <h2>${t('integrationDiagTitle')}</h2>
-        <div class="help-tech-item help-tech-item--purple">
-            <div class="help-tech-desc">
-                ${t('integrationDiagDesc')}
-            </div>
-        </div>
-    `;
-    container.appendChild(diagSection);
 }

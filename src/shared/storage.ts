@@ -1,7 +1,6 @@
-import type { Client, ClientStatus } from './types';
+import type { Client, ClientStatus, EnrichmentData } from './types';
 import { STORAGE_KEYS } from './constants';
 import { STATUS_CONFIG } from './statuses';
-import type { EnrichmentData } from '../content/extractors/EnrichmentExtractor';
 
 // ====CLIENT FACTORY==========================================
 
