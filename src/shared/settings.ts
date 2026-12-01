@@ -1,6 +1,19 @@
 import { STORAGE_KEYS } from './constants';
 
 export type Theme = 'light' | 'dark' | 'system';
+export type AiProviderType = 'mistral' | 'openrouter' | 'custom' | 'mock';
+
+export const DEFAULT_AI_SYSTEM_PROMPT = `Ты — опытный руководитель отдела продаж B2B (САПР, инженерное и нормативное ПО: nanoCAD, NormaCS).
+Твоя задача — проанализировать карточку сделки из amoCRM, историю звонков, примечания менеджера, задачи и данные о компании, чтобы определить реальный приоритет работы и рекомендовать точный статус.
+
+ПРАВИЛА ОЦЕНКИ:
+1. Оцени вероятность успешной сделки от 0 до 100 (поле "score"):
+   - 80–100: клиент готов покупать, запросил счёт/КП, идёт согласование договора или продление.
+   - 50–79: есть интерес, назначено демо/тест, идёт диалог, но решение ещё не принято.
+   - 20–49: пассивный интерес, тянет время, переносит звонки без конкретики.
+   - 0–19: отказ, использует ПО конкурентов, нецелевой лид, ликвидация или хронический недозвон.
+2. Обязательно учитывай связанные сделки компании (если у компании уже есть действующие сделки или были отказы).
+3. В поле "description" напиши краткую, деловую выжимку на русском языке (2–4 предложения): что сейчас происходит по сделке, какие риски или зацепки есть, и какое конкретное следующее действие нужно сделать менеджеру.`;
 
 export interface AppSettings {
     baseUrl: string;
@@ -8,6 +21,11 @@ export interface AppSettings {
     diagnosticsEnabled: boolean;
     highlightOpacity: number;
     syncIntervalHours: number;
+    aiProvider: AiProviderType;
+    aiBaseUrl: string;
+    aiApiKey: string;
+    aiModel: string;
+    aiSystemPrompt: string;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -15,7 +33,12 @@ const DEFAULT_SETTINGS: AppSettings = {
     theme: 'system',
     diagnosticsEnabled: false,
     highlightOpacity: 0.15,
-    syncIntervalHours: 12
+    syncIntervalHours: 12,
+    aiProvider: 'openrouter',
+    aiBaseUrl: 'https://openrouter.ai',
+    aiApiKey: '',
+    aiModel: 'openrouter/free',
+    aiSystemPrompt: DEFAULT_AI_SYSTEM_PROMPT
 };
 
 export class SettingsService {
@@ -35,6 +58,10 @@ export class SettingsService {
             updated.baseUrl = updated.baseUrl.replace(/\/+$/, '');
         }
 
+        if (updated.aiBaseUrl) {
+            updated.aiBaseUrl = updated.aiBaseUrl.replace(/\/+$/, '');
+        }
+
         if (typeof updated.highlightOpacity === 'number') {
             updated.highlightOpacity = Math.max(0, Math.min(0.4, updated.highlightOpacity));
         }
@@ -45,13 +72,6 @@ export class SettingsService {
             await this.storage.set({
                 [STORAGE_KEYS.diagnosticsEnabled]: patch.diagnosticsEnabled
             });
-        }
-    }
-
-    async ensureBaseUrl(origin: string): Promise<void> {
-        const settings = await this.getSettings();
-        if (!settings.baseUrl) {
-            await this.saveSettings({ baseUrl: origin });
         }
     }
 }

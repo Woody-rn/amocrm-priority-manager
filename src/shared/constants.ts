@@ -36,8 +36,10 @@ export const STORAGE_KEYS = {
     quickFilterStatuses: 'quickFilterStatuses',
     groupTasksByDate: 'groupTasksByDate',
     customStatusColors: 'customStatusColors',
-    lastApiSyncAt: 'lastApiSyncAt'
+    lastApiSyncAt: 'lastApiSyncAt',
+    aiPanelWidth: 'aiPanelWidth'
 } as const;
+
 
 // ====SIDEBAR HANDLE (ручка "Панель")========================
 
@@ -45,6 +47,26 @@ export const SIDEBAR_DEFAULT_WIDTH = 400;
 export const SIDEBAR_MIN_WIDTH = 320;
 export const SIDEBAR_MAX_WIDTH = 800;
 
+// ====AI PANEL================================================
+
+export const AI_PANEL_DEFAULT_WIDTH = 420;
+export const AI_PANEL_MIN_WIDTH = 320;
+export const AI_PANEL_MAX_WIDTH = 850;
+
 // ====UI======================================================
 
 export const PANEL_HIDE_DELAY = 100;
+
+// ====AMOCRM API v4===========================================
+
+export const AMO_API_CONFIG = {
+    innFieldId: 1699317,
+    closedStatusIds: [142, 143] as const,
+    pageLimit: 250,
+    requestDelayMs: 250,
+    aiTasksLimit: 250,
+    aiNotesLimit: 100,
+    aiMaxContextNotes: 100
+} as const;
+
+

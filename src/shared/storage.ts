@@ -1,4 +1,4 @@
-import type { Client, ClientStatus, EnrichmentData } from './types';
+import type { Client, ClientStatus } from './types';
 import { STORAGE_KEYS } from './constants';
 import { STATUS_CONFIG } from './statuses';
 
@@ -169,41 +169,6 @@ export class StorageService {
             console.log(`[StorageService] ИИ-поля обновлены у ${updated} записей`);
         }
         return updated;
-    }
-
-    async enrichClients(data: EnrichmentData[]): Promise<number> {
-        const existingClients = await this.getAllClients();
-        const clientsByLeadId = new Map(existingClients.filter((c) => c.leadId).map((c) => [c.leadId as string, c]));
-        let enrichedCount = 0;
-
-        for (const item of data) {
-            const existing = clientsByLeadId.get(item.leadId);
-            if (!existing) continue;
-
-            let hasChanges = false;
-            if (item.originalCompanyName && item.originalCompanyName !== existing.originalCompanyName) {
-                existing.originalCompanyName = item.originalCompanyName;
-                hasChanges = true;
-            }
-            if (item.originalCompanyINN && item.originalCompanyINN !== existing.originalCompanyINN) {
-                existing.originalCompanyINN = item.originalCompanyINN;
-                hasChanges = true;
-            }
-            if (item.companyUrl && item.companyUrl !== existing.companyUrl) {
-                existing.companyUrl = item.companyUrl;
-                hasChanges = true;
-            }
-            if (hasChanges) {
-                existing.updatedAt = new Date().toISOString();
-                enrichedCount++;
-            }
-        }
-
-        if (enrichedCount > 0) {
-            await this.saveAllClients(existingClients);
-            console.log(`[StorageService] Обогащено: ${enrichedCount} записей`);
-        }
-        return enrichedCount;
     }
 
     async clearAiData(): Promise<number> {

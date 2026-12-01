@@ -79,7 +79,56 @@
                     </div>
                 </div>
 
-
+                <!-- Блок 1.5: Настройки ИИ-Ассистента -->
+                <div class="options-card">
+                    <div class="settings-card-header">
+                        <h2>Настройки ИИ-Ассистента</h2>
+                        <span class="settings-card-hint">Используется для анализа карточек сделок и переписки</span>
+                    </div>
+                    <div class="settings-grid-2">
+                        <div class="options-field" style="margin-bottom: 0;">
+                            <label for="aiProviderSelect">Провайдер ИИ</label>
+                            <select id="aiProviderSelect">
+                                <option value="mistral">Mistral AI (рекомендуется, бесплатно)</option>
+                                <option value="openrouter">OpenRouter (бесплатные модели)</option>
+                                <option value="custom">Свой сервер / Ollama / DeepSeek</option>
+                                <option value="mock">Тестовый режим (Mock)</option>
+                            </select>
+                        </div>
+                        <div class="options-field" style="margin-bottom: 0;">
+                            <label for="aiApiKeyInput">API-ключ (Bearer Token)</label>
+                            <input type="text" id="aiApiKeyInput" placeholder="Вставьте ваш API-ключ...">
+                        </div>
+                        <div class="options-field" style="margin-bottom: 0;">
+                            <label for="aiBaseUrlInput">Base URL (OpenAI-совместимый)</label>
+                            <input type="text" id="aiBaseUrlInput" placeholder="https://mistral.ai">
+                        </div>
+                        <div class="options-field" style="margin-bottom: 0;">
+                            <label for="aiModelInput">Модель</label>
+                            <input type="text" id="aiModelInput" placeholder="mistral-small-latest">
+                        </div>
+                    </div>
+                    <div class="options-actions btn-mt-16">
+                        <button id="saveAiSettingsBtn" type="button" class="btn btn-primary">
+                            <span data-icon="save" data-icon-size="15"></span> Сохранить настройки ИИ
+                        </button>
+                        <button id="testAiConnectionBtn" type="button" class="btn">
+                            <span data-icon="ai" data-icon-size="15"></span> Проверить подключение
+                        </button>
+                    </div>
+                    <div class="options-field" style="margin-top: 14px; margin-bottom: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <label for="aiSystemPromptInput" style="margin: 0;">Системный промпт (инструкция для ИИ)</label>
+                            <button id="resetAiPromptBtn" type="button" class="btn btn-sm" style="padding: 3px 8px; font-size: 11px;">
+                                Сбросить по умолчанию
+                            </button>
+                        </div>
+                        <textarea id="aiSystemPromptInput" rows="7" style="width: 100%; font-family: inherit; font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-color, #ddd); background: var(--bg-card, #fff); color: var(--text-main, #333); resize: vertical;"></textarea>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
+                            Список активных статусов и требование вернуть JSON добавляются в конец промпта автоматически.
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Блок 2: Мой профиль статусов -->
                 <div class="options-card">

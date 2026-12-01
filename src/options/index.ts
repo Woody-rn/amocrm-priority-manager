@@ -1,6 +1,12 @@
 import { Chart } from 'chart.js/auto';
 import { StorageService } from '../shared/storage';
-import { SettingsService, type Theme } from '../shared/settings';
+import {
+    SettingsService,
+    DEFAULT_AI_SYSTEM_PROMPT,
+    type Theme,
+    type AiProviderType
+} from '../shared/settings';
+import { AI_PRESETS } from '../shared/ai/presets';
 import { STATUS_ORDER } from '../shared/statuses';
 import {
     StatusConfigService,
@@ -101,6 +107,22 @@ class OptionsApp {
 
         const diagCheckbox = document.getElementById('diagnosticsEnabled') as HTMLInputElement;
         if (diagCheckbox) diagCheckbox.checked = settings.diagnosticsEnabled;
+
+        const aiProviderSelect = document.getElementById('aiProviderSelect') as HTMLSelectElement;
+        if (aiProviderSelect) aiProviderSelect.value = settings.aiProvider || 'openrouter';
+
+        const aiApiKeyInput = document.getElementById('aiApiKeyInput') as HTMLInputElement;
+        if (aiApiKeyInput) aiApiKeyInput.value = settings.aiApiKey || '';
+
+        const aiBaseUrlInput = document.getElementById('aiBaseUrlInput') as HTMLInputElement;
+        if (aiBaseUrlInput) aiBaseUrlInput.value = settings.aiBaseUrl || 'https://openrouter.ai';
+
+        const aiModelInput = document.getElementById('aiModelInput') as HTMLInputElement;
+        if (aiModelInput) aiModelInput.value = settings.aiModel || 'openrouter/free';
+
+        const aiPromptInput = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement;
+        if (aiPromptInput) aiPromptInput.value = settings.aiSystemPrompt || DEFAULT_AI_SYSTEM_PROMPT;
+
 
         this.diag.setEnabled(settings.diagnosticsEnabled);
 
@@ -632,6 +654,24 @@ class OptionsApp {
         document.getElementById('clearDiagLogBtn')?.addEventListener('click', () => {
             void this.clearDiagLog();
         });
+
+        document.getElementById('aiProviderSelect')?.addEventListener('change', (e) => {
+            const selected = (e.target as HTMLSelectElement).value as AiProviderType;
+            const preset = AI_PRESETS[selected];
+            if (preset) {
+                const urlInput = document.getElementById('aiBaseUrlInput') as HTMLInputElement;
+                const modelInput = document.getElementById('aiModelInput') as HTMLInputElement;
+                if (urlInput) urlInput.value = preset.baseUrl;
+                if (modelInput) modelInput.value = preset.defaultModel;
+            }
+        });
+        document.getElementById('resetAiPromptBtn')?.addEventListener('click', () => {
+            const aiPromptInput = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement;
+            if (aiPromptInput) aiPromptInput.value = DEFAULT_AI_SYSTEM_PROMPT;
+        });
+        document.getElementById('saveAiSettingsBtn')?.addEventListener('click', () => void this.saveAiSettings());
+        document.getElementById('testAiConnectionBtn')?.addEventListener('click', () => void this.testAiConnection());
+
     }
 
     private async renderTableTab(): Promise<void> {
@@ -640,6 +680,65 @@ class OptionsApp {
         await loadTableSettings();
         renderTable(container, this.statusConfig);
     }
+
+    private async saveAiSettings(): Promise<void> {
+        const provider = (document.getElementById('aiProviderSelect') as HTMLSelectElement).value as AiProviderType;
+        const apiKey = (document.getElementById('aiApiKeyInput') as HTMLInputElement).value.trim();
+        const baseUrl = (document.getElementById('aiBaseUrlInput') as HTMLInputElement).value.trim();
+        const model = (document.getElementById('aiModelInput') as HTMLInputElement).value.trim();
+        const promptVal = (document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement).value.trim();
+
+        await this.settingsService.saveSettings({
+            aiProvider: provider,
+            aiApiKey: apiKey,
+            aiBaseUrl: baseUrl,
+            aiModel: model,
+            aiSystemPrompt: promptVal || DEFAULT_AI_SYSTEM_PROMPT
+        });
+
+        alert('Настройки ИИ-ассистента сохранены!');
+    }
+
+    private async testAiConnection(): Promise<void> {
+        const btn = document.getElementById('testAiConnectionBtn') as HTMLButtonElement;
+        const provider = (document.getElementById('aiProviderSelect') as HTMLSelectElement).value as AiProviderType;
+        const apiKey = (document.getElementById('aiApiKeyInput') as HTMLInputElement).value.trim();
+        const baseUrl = (document.getElementById('aiBaseUrlInput') as HTMLInputElement).value.trim();
+        const model = (document.getElementById('aiModelInput') as HTMLInputElement).value.trim();
+
+        if (provider === 'mock') {
+            alert('Выбран тестовый режим Mock — соединение работает локально.');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = `${getIcon('loading', 15)} Проверка...`;
+
+        try {
+            const response = (await chrome.runtime.sendMessage({
+                action: 'aiChatCompletion',
+                payload: {
+                    baseUrl,
+                    apiKey,
+                    model,
+                    systemPrompt: 'Ты помощник проверки связи.',
+                    userPrompt: 'Ответь одним словом: ОК'
+                }
+            })) as { success: boolean; content?: string; error?: string };
+
+            if (response?.success) {
+                alert(`✅ Успешно! Модель ${model} ответила: "${response.content}"`);
+            } else {
+                alert(`❌ Ошибка подключения: ${response?.error || 'Нет ответа'}`);
+            }
+        } catch (e) {
+            alert(`❌ Ошибка: ${(e as Error).message}`);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `${getIcon('ai', 15)} Проверить подключение`;
+        }
+    }
+
 }
 
 document.addEventListener('DOMContentLoaded', () => {

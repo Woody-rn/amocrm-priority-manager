@@ -1,10 +1,21 @@
 import type { Client } from '../types';
 
-// ====CLIENT INDEXES=========================================
-
 export interface ClientIndexes {
     byLeadId: Map<string, Client>;
     byCompany: Map<string, Client[]>;
+}
+
+export function getCompanyGroupKey(client: Client): string | null {
+    if (client.originalCompanyINN) {
+        return `inn_${client.originalCompanyINN.trim()}`;
+    }
+    if (client.originalCompanyName) {
+        return `orig_${client.originalCompanyName.toLowerCase().trim()}`;
+    }
+    if (client.parserCompanyName) {
+        return `name_${client.parserCompanyName.toLowerCase().trim()}`;
+    }
+    return null;
 }
 
 export function buildClientIndexes(clients: Client[]): ClientIndexes {
@@ -16,16 +27,7 @@ export function buildClientIndexes(clients: Client[]): ClientIndexes {
             byLeadId.set(client.leadId, client);
         }
 
-        let companyKey: string | null = null;
-        if (client.originalCompanyINN) {
-            companyKey = `inn_${client.originalCompanyINN}`;
-        } else if (client.originalCompanyName) {
-            companyKey = `orig_${client.originalCompanyName.toLowerCase().trim()}`;
-        } else if (client.parserCompanyName) {
-            companyKey = `name_${client.parserCompanyName.toLowerCase().trim()}`;
-        }
-
-
+        const companyKey = getCompanyGroupKey(client);
         if (companyKey) {
             const existing = byCompany.get(companyKey) || [];
             existing.push(client);
