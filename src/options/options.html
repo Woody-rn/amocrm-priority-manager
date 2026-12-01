@@ -12,7 +12,8 @@
     <header class="options-header">
         <div class="options-logo">
             <span data-icon="panel" data-icon-size="20"></span> AMO CRM Priority Manager
-            <button type="button" class="options-version" id="appVersion" data-tab-trigger="history" title="Посмотреть историю версий"></button>
+            <button type="button" class="options-version" id="appVersion" data-tab-trigger="history"
+                    title="Посмотреть историю версий"></button>
         </div>
         <nav class="options-tabs">
             <button class="options-tab options-tab--active" data-tab="analytics">Аналитика</button>
@@ -20,7 +21,6 @@
             <button class="options-tab" data-tab="features">Функционал</button>
         </nav>
     </header>
-
 
     <main class="options-content">
         <!-- Аналитика -->
@@ -44,164 +44,235 @@
 
         <!-- Настройки -->
         <section class="options-panel" id="tab-settings" style="display: none;">
-            <div class="settings-container">
+            <div class="settings-layout">
+                <!-- Левая навигация в стиле настроек браузера -->
+                <aside class="settings-sidebar">
+                    <button type="button" class="settings-nav-item is-active" data-settings-tab="general">
+                        <span data-icon="settings" data-icon-size="16"></span>
+                        <span>Основные</span>
+                    </button>
+                    <button type="button" class="settings-nav-item" data-settings-tab="ai">
+                        <span data-icon="ai" data-icon-size="16"></span>
+                        <span>ИИ-Ассистент</span>
+                    </button>
+                    <button type="button" class="settings-nav-item" data-settings-tab="statuses">
+                        <span data-icon="columns" data-icon-size="16"></span>
+                        <span>Статусы и цвета</span>
+                    </button>
+                    <button type="button" class="settings-nav-item" data-settings-tab="sync">
+                        <span data-icon="cloud" data-icon-size="16"></span>
+                        <span>Синхронизация и бэкапы</span>
+                    </button>
+                    <button type="button" class="settings-nav-item" data-settings-tab="system">
+                        <span data-icon="info" data-icon-size="16"></span>
+                        <span>Система и отладка</span>
+                    </button>
+                </aside>
 
-                <!-- Блок 1: Основные настройки -->
-                <div class="options-card options-card--compact">
-                    <div class="settings-card-header">
-                        <h2>Основные настройки</h2>
-                        <span class="settings-card-hint">Домен используется для формирования ссылок на сделки</span>
-                    </div>
-                    <div class="settings-inline-row">
-                        <div class="options-field">
-                            <label for="baseUrlInput">Базовый домен amoCRM</label>
-                            <input type="text" id="baseUrlInput" placeholder="https://amocrm.ru">
-                        </div>
-                        <div class="options-field">
-                            <label for="themeSelect">Тема оформления</label>
-                            <select id="themeSelect">
-                                <option value="system">Системная</option>
-                                <option value="light">Светлая</option>
-                                <option value="dark">Тёмная</option>
-                            </select>
-                        </div>
-                        <div class="options-field">
-                            <label for="syncIntervalSelect">Автосинхронизация</label>
-                            <select id="syncIntervalSelect">
-                                <option value="0">Только вручную</option>
-                                <option value="1">Каждый час</option>
-                                <option value="4">Каждые 4 часа</option>
-                                <option value="12">Раз в 12 часов</option>
-                                <option value="24">Раз в сутки</option>
-                            </select>
-                        </div>
-                        <button id="saveSettingsBtn" class="btn btn-primary settings-inline-btn">Сохранить</button>
-                    </div>
-                </div>
+                <!-- Центральная область контента -->
+                <div class="settings-main">
 
-                <!-- Блок 1.5: Настройки ИИ-Ассистента -->
-                <div class="options-card">
-                    <div class="settings-card-header">
-                        <h2>Настройки ИИ-Ассистента</h2>
-                        <span class="settings-card-hint">Используется для анализа карточек сделок и переписки</span>
-                    </div>
-                    <div class="settings-grid-2">
-                        <div class="options-field" style="margin-bottom: 0;">
-                            <label for="aiProviderSelect">Провайдер ИИ</label>
-                            <select id="aiProviderSelect">
-                                <option value="mistral">Mistral AI (рекомендуется, бесплатно)</option>
-                                <option value="openrouter">OpenRouter (бесплатные модели)</option>
-                                <option value="custom">Свой сервер / Ollama / DeepSeek</option>
-                                <option value="mock">Тестовый режим (Mock)</option>
-                            </select>
-                        </div>
-                        <div class="options-field" style="margin-bottom: 0;">
-                            <label for="aiApiKeyInput">API-ключ (Bearer Token)</label>
-                            <input type="text" id="aiApiKeyInput" placeholder="Вставьте ваш API-ключ...">
-                        </div>
-                        <div class="options-field" style="margin-bottom: 0;">
-                            <label for="aiBaseUrlInput">Base URL (OpenAI-совместимый)</label>
-                            <input type="text" id="aiBaseUrlInput" placeholder="https://mistral.ai">
-                        </div>
-                        <div class="options-field" style="margin-bottom: 0;">
-                            <label for="aiModelInput">Модель</label>
-                            <input type="text" id="aiModelInput" placeholder="mistral-small-latest">
-                        </div>
-                    </div>
-                    <div class="options-actions btn-mt-16">
-                        <button id="saveAiSettingsBtn" type="button" class="btn btn-primary">
-                            <span data-icon="save" data-icon-size="15"></span> Сохранить настройки ИИ
-                        </button>
-                        <button id="testAiConnectionBtn" type="button" class="btn">
-                            <span data-icon="ai" data-icon-size="15"></span> Проверить подключение
-                        </button>
-                    </div>
-                    <div class="options-field" style="margin-top: 14px; margin-bottom: 0;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <label for="aiSystemPromptInput" style="margin: 0;">Системный промпт (инструкция для ИИ)</label>
-                            <button id="resetAiPromptBtn" type="button" class="btn btn-sm" style="padding: 3px 8px; font-size: 11px;">
-                                Сбросить по умолчанию
-                            </button>
-                        </div>
-                        <textarea id="aiSystemPromptInput" rows="7" style="width: 100%; font-family: inherit; font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-color, #ddd); background: var(--bg-card, #fff); color: var(--text-main, #333); resize: vertical;"></textarea>
-                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
-                            Список активных статусов и требование вернуть JSON добавляются в конец промпта автоматически.
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Блок 2: Мой профиль статусов -->
-                <div class="options-card">
-                    <h2>Мой профиль и цвета статусов</h2>
-                    <p style="font-size: 13px; color: var(--text-muted, #666); margin-top: 0;">
-                        Выберите статусы, с которыми вы работаете, и настройте их цвета. Скрытые статусы не отображаются в интерфейсе amoCRM.
-                    </p>
-                    <div id="profileStatusesContainer" class="profile-statuses-grid">
-                        <!-- Сюда JS вставит строки статусов с чекбоксами и выбором цвета -->
-                    </div>
-                    <div class="options-actions">
-                        <button id="saveProfileBtn" class="btn btn-primary">
-                            <span data-icon="save" data-icon-size="15"></span> Сохранить профиль
-                        </button>
-                        <button id="resetAllColorsBtn" class="btn" type="button">
-                            <span data-icon="reset" data-icon-size="14"></span> Сбросить все цвета
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Блок 3: Яндекс.Диск -->
-                <div class="options-card">
-                    <h2>Синхронизация с Яндекс.Диском</h2>
-                    <div class="cloud-controls">
-                        <button id="cloudConnectBtn" class="btn">Подключить</button>
-                        <a id="cloudOpenBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn is-hidden">Открыть Диск</a>
-                        <button id="cloudDisconnectBtn" class="btn btn-danger is-hidden">Отключить</button>
-                        <button id="cloudUploadBtn" class="btn btn-primary" disabled>Сохранить в облако</button>
-                    </div>
-                    <div class="cloud-status" id="cloudStatus">⚪ Не подключено</div>
-                    <h3>Список бэкапов</h3>
-                    <div class="cloud-backups" id="cloudBackups"></div>
-                </div>
-
-                <!-- Блок 4: Отладка и Резервное копирование -->
-                <div class="options-card">
-                    <div class="settings-grid-2">
-                        <div class="settings-column">
-                            <h3>Отладка</h3>
+                    <!-- Подраздел 1: Основные -->
+                    <div class="settings-subpanel is-active" id="settings-sub-general">
+                        <h2 class="settings-page-title">
+                            <span data-icon="settings" data-icon-size="20"></span> Основные настройки
+                        </h2>
+                        <div class="options-card">
+                            <div class="settings-card-header">
+                                <h3>Подключение и внешний вид</h3>
+                                <span
+                                    class="settings-card-hint">Домен используется для формирования ссылок на сделки</span>
+                            </div>
                             <div class="options-field">
-                                <label class="checkbox-label">
-                                    <input type="checkbox" id="diagnosticsEnabled">
-                                    <span>Включить отладку</span>
-                                </label>
-                                <small>Логи будут копиться в расширении.</small>
+                                <label for="baseUrlInput">Базовый домен amoCRM</label>
+                                <input type="text" id="baseUrlInput" placeholder="https://amocrm.ru">
                             </div>
-                            <div class="options-actions btn-mt-12">
-                                <button id="downloadDiagLogBtn" class="btn">Скачать лог</button>
-                                <button id="clearDiagLogBtn" class="btn btn-danger">Очистить лог</button>
-                                <button type="button" class="btn" data-tab-trigger="integration">Схема интеграции</button>
+                            <div class="settings-grid-2">
+                                <div class="options-field" style="margin-bottom: 0;">
+                                    <label for="themeSelect">Тема оформления</label>
+                                    <select id="themeSelect">
+                                        <option value="system">Системная</option>
+                                        <option value="light">Светлая</option>
+                                        <option value="dark">Тёмная</option>
+                                    </select>
+                                </div>
+                                <div class="options-field" style="margin-bottom: 0;">
+                                    <label for="syncIntervalSelect">Автосинхронизация с amoCRM</label>
+                                    <select id="syncIntervalSelect">
+                                        <option value="0">Только вручную</option>
+                                        <option value="1">Каждый час</option>
+                                        <option value="4">Каждые 4 часа</option>
+                                        <option value="12">Раз в 12 часов</option>
+                                        <option value="24">Раз в сутки</option>
+                                    </select>
+                                </div>
                             </div>
-
+                            <div class="options-actions btn-mt-16">
+                                <button id="saveSettingsBtn" class="btn btn-primary">
+                                    <span data-icon="save" data-icon-size="15"></span> Сохранить настройки
+                                </button>
+                            </div>
                         </div>
-                        <div class="settings-column">
-                            <h3>Резервное копирование</h3>
-                            <div class="options-actions btn-mt-12">
-                                <button id="exportBtn" class="btn">Экспорт JSON</button>
-                                <button id="importBtn" class="btn">Импорт JSON</button>
+                    </div>
+                    <!-- Подраздел 2: ИИ-Ассистент -->
+                    <div class="settings-subpanel" id="settings-sub-ai" style="display: none;">
+                        <h2 class="settings-page-title">
+                            <span data-icon="ai" data-icon-size="20"></span> ИИ-Ассистент
+                        </h2>
+                        <div class="options-card">
+                            <div class="settings-card-header">
+                                <h3>Провайдер и модель</h3>
+                                <span
+                                    class="settings-card-hint">Используется для анализа карточек сделок и переписки</span>
+                            </div>
+                            <div class="settings-grid-2">
+                                <div class="options-field" style="margin-bottom: 0;">
+                                    <label for="aiProviderSelect">Провайдер ИИ</label>
+                                    <select id="aiProviderSelect">
+                                        <option value="mistral">Mistral AI</option>
+                                        <option value="openrouter">OpenRouter</option>
+                                        <option value="custom">Свой сервер / Ollama / DeepSeek</option>
+                                        <option value="mock">Тестовый режим (Mock)</option>
+                                    </select>
+                                </div>
+                                <div class="options-field" style="margin-bottom: 0;">
+                                    <label for="aiApiKeyInput">API-ключ (Bearer Token)</label>
+                                    <input type="text" id="aiApiKeyInput" placeholder="Вставьте ваш API-ключ...">
+                                </div>
+                                <div class="options-field" style="margin-bottom: 0;">
+                                    <label for="aiBaseUrlInput">Base URL (OpenAI-совместимый)</label>
+                                    <input type="text" id="aiBaseUrlInput" placeholder="https://mistral.ai">
+                                </div>
+                                <div class="options-field" style="margin-bottom: 0;">
+                                    <label for="aiModelInput">Модель</label>
+                                    <input type="text" id="aiModelInput" placeholder="mistral-small-latest">
+                                </div>
+                            </div>
+                            <div class="options-field" style="margin-top: 16px; margin-bottom: 0;">
+                                <div
+                                    style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <label for="aiSystemPromptInput" style="margin: 0;">Системный промпт (инструкция для
+                                        ИИ)</label>
+                                    <button id="resetAiPromptBtn" type="button" class="btn btn-small">
+                                        Сбросить по умолчанию
+                                    </button>
+                                </div>
+                                <textarea id="aiSystemPromptInput" rows="8"
+                                          style="width: 100%; font-family: inherit;
+                                          font-size: 12px; line-height: 1.45; padding: 10px;
+                                          border-radius: 6px; border: 1px solid var(--border-color, #ddd);
+                                          background: var(--bg-card, #fff); color: var(--text-main, #333);
+                                          resize: vertical; box-sizing: border-box;"></textarea>
+                                <small>Список активных статусов и требование вернуть JSON добавляются в конец промпта
+                                    автоматически.</small>
+                            </div>
+                            <div class="options-actions btn-mt-16">
+                                <button id="saveAiSettingsBtn" type="button" class="btn btn-primary">
+                                    <span data-icon="save" data-icon-size="15"></span> Сохранить настройки ИИ
+                                </button>
+                                <button id="testAiConnectionBtn" type="button" class="btn">
+                                    <span data-icon="ai" data-icon-size="15"></span> Проверить подключение
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Подраздел 3: Статусы и цвета -->
+                    <div class="settings-subpanel" id="settings-sub-statuses" style="display: none;">
+                        <h2 class="settings-page-title">
+                            <span data-icon="columns" data-icon-size="20"></span> Статусы и цвета
+                        </h2>
+                        <div class="options-card">
+                            <p style="font-size: 13px; color: var(--text-muted, #666); margin-top: 0;">
+                                Выберите статусы, с которыми вы работаете, и настройте их цвета. Скрытые статусы не
+                                отображаются в интерфейсе amoCRM.
+                            </p>
+                            <div id="profileStatusesContainer" class="profile-statuses-grid"></div>
+                            <div class="options-actions">
+                                <button id="saveProfileBtn" class="btn btn-primary">
+                                    <span data-icon="save" data-icon-size="15"></span> Сохранить профиль
+                                </button>
+                                <button id="resetAllColorsBtn" class="btn" type="button">
+                                    <span data-icon="reset" data-icon-size="14"></span> Сбросить все цвета
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Подраздел 4: Синхронизация и бэкапы -->
+                    <div class="settings-subpanel" id="settings-sub-sync" style="display: none;">
+                        <h2 class="settings-page-title">
+                            <span data-icon="cloud" data-icon-size="20"></span> Синхронизация и бэкапы
+                        </h2>
+                        <div class="options-card">
+                            <h3>Облачное хранилище (Яндекс.Диск)</h3>
+                            <div class="cloud-controls">
+                                <button id="cloudConnectBtn" class="btn">Подключить</button>
+                                <a id="cloudOpenBtn" href="#" target="_blank" rel="noopener noreferrer"
+                                   class="btn is-hidden">Открыть Диск</a>
+                                <button id="cloudDisconnectBtn" class="btn btn-danger is-hidden">Отключить</button>
+                                <button id="cloudUploadBtn" class="btn btn-primary" disabled>Сохранить в облако</button>
+                            </div>
+                            <div class="cloud-status" id="cloudStatus">⚪ Не подключено</div>
+                            <h4 style="margin: 0 0 10px; font-size: 14px;">Список бэкапов</h4>
+                            <div class="cloud-backups" id="cloudBackups" style="margin-bottom: 0;"></div>
+                        </div>
+
+                        <div class="options-card">
+                            <h3>Локальный файл (JSON)</h3>
+                            <p style="font-size: 13px; color: var(--text-muted, #666); margin-top: 0;">
+                                Выгрузите всю локальную базу клиентов в файл или восстановите её из сохранённой копии.
+                            </p>
+                            <div class="options-actions">
+                                <button id="exportBtn" class="btn">
+                                    <span data-icon="download" data-icon-size="14"></span> Экспорт JSON
+                                </button>
+                                <button id="importBtn" class="btn">
+                                    <span data-icon="upload" data-icon-size="14"></span> Импорт JSON
+                                </button>
                                 <input type="file" id="importFile" accept=".json" hidden>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Блок 5: Опасная зона -->
-                <div class="options-card card-danger">
-                    <h2 class="text-danger">
-                        <span data-icon="warning" data-icon-size="18"></span> Опасная зона
-                    </h2>
-                    <div class="options-actions">
-                        <button id="clearAiDataBtn" class="btn btn-danger">Сбросить ИИ-анализ</button>
-                        <button id="clearAllBtn" class="btn btn-danger">Очистить все данные</button>
+                    <!-- Подраздел 5: Система и отладка -->
+                    <div class="settings-subpanel" id="settings-sub-system" style="display: none;">
+                        <h2 class="settings-page-title">
+                            <span data-icon="info" data-icon-size="20"></span> Система и отладка
+                        </h2>
+                        <div class="options-card">
+                            <h3>Диагностика и архитектура</h3>
+                            <div class="options-field">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="diagnosticsEnabled">
+                                    <span>Включить запись отладочного лога</span>
+                                </label>
+                                <small>Логи работы скриптов и API будут сохраняться внутри расширения для
+                                    выгрузки.</small>
+                            </div>
+                            <div class="options-actions btn-mt-12">
+                                <button id="downloadDiagLogBtn" class="btn">Скачать лог</button>
+                                <button id="clearDiagLogBtn" class="btn btn-danger">Очистить лог</button>
+                                <button type="button" class="btn" data-tab-trigger="integration">Схема интеграции с
+                                    amoCRM
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="options-card card-danger">
+                            <h3 class="text-danger"
+                                style="margin-top: 0; display: flex; align-items: center; gap: 6px;">
+                                <span data-icon="warning" data-icon-size="18"></span> Опасная зона
+                            </h3>
+                            <p style="font-size: 13px; color: var(--text-muted, #666); margin-top: 0;">
+                                Необратимые действия по очистке локального хранилища браузера.
+                            </p>
+                            <div class="options-actions">
+                                <button id="clearAiDataBtn" class="btn btn-danger">Сбросить ИИ-анализ</button>
+                                <button id="clearAllBtn" class="btn btn-danger">Очистить все данные</button>
+                            </div>
+                        </div>
                     </div>
+
                 </div>
             </div>
         </section>

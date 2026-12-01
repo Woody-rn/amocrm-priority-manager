@@ -44,6 +44,7 @@ class OptionsApp {
         injectDataIcons();
         await applyTheme();
         this.renderVersion();
+        this.setupSettingsSubTabs();
 
         this.draftCustomColors = await this.statusConfigService.getCustomColors();
         this.statusConfig = mergeStatusConfig(this.draftCustomColors);
@@ -81,6 +82,10 @@ class OptionsApp {
         panels.forEach((panel) => {
             (panel as HTMLElement).style.display = panel.id === `tab-${tabName}` ? 'block' : 'none';
         });
+
+        if (tabName === 'settings') {
+            this.autoResizePrompt();
+        }
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -182,6 +187,27 @@ class OptionsApp {
         this.draftCustomColors = {};
         this.draftHighlightOpacity = 0.15;
         await this.renderProfileSettings(this.draftCheckedStatuses);
+    }
+
+    private setupSettingsSubTabs(): void {
+        const navItems = document.querySelectorAll<HTMLButtonElement>('.settings-nav-item');
+        const subpanels = document.querySelectorAll<HTMLElement>('.settings-subpanel');
+
+        navItems.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.settingsTab;
+                if (!target) return;
+
+                navItems.forEach((item) => item.classList.toggle('is-active', item === btn));
+                subpanels.forEach((panel) => {
+                    panel.style.display = panel.id === `settings-sub-${target}` ? 'flex' : 'none';
+                });
+
+                if (target === 'ai') {
+                    this.autoResizePrompt();
+                }
+            });
+        });
     }
 
     private setupTabs(): void {
@@ -665,12 +691,20 @@ class OptionsApp {
                 if (modelInput) modelInput.value = preset.defaultModel;
             }
         });
-        document.getElementById('resetAiPromptBtn')?.addEventListener('click', () => {
-            const aiPromptInput = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement;
-            if (aiPromptInput) aiPromptInput.value = DEFAULT_AI_SYSTEM_PROMPT;
-        });
+
         document.getElementById('saveAiSettingsBtn')?.addEventListener('click', () => void this.saveAiSettings());
         document.getElementById('testAiConnectionBtn')?.addEventListener('click', () => void this.testAiConnection());
+
+        document.getElementById('aiSystemPromptInput')?.addEventListener('input', () => {
+            this.autoResizePrompt();
+        });
+        document.getElementById('resetAiPromptBtn')?.addEventListener('click', () => {
+            const aiPromptInput = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement;
+            if (aiPromptInput) {
+                aiPromptInput.value = DEFAULT_AI_SYSTEM_PROMPT;
+                this.autoResizePrompt();
+            }
+        });
 
     }
 
@@ -739,6 +773,13 @@ class OptionsApp {
         }
     }
 
+    private autoResizePrompt(): void {
+        const el = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement | null;
+        if (!el || el.offsetParent === null) return;
+
+        el.style.height = 'auto';
+        el.style.height = `${Math.max(260, el.scrollHeight + 4)}px`;
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
