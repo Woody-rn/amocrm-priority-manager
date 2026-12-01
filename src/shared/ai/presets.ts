@@ -9,16 +9,23 @@ export interface AiPresetConfig {
 }
 
 export const AI_PRESETS: Record<AiProviderType, AiPresetConfig> = {
+    gigachat: {
+        id: 'gigachat',
+        label: 'GigaChat (Сбер)',
+        baseUrl: 'https://giga.chat',
+        defaultModel: 'GigaChat-2',
+        requiresKey: true
+    },
     mistral: {
         id: 'mistral',
-        label: 'Mistral AI (Free / API)',
+        label: 'Mistral AI',
         baseUrl: 'https://mistral.ai',
         defaultModel: 'mistral-small-latest',
         requiresKey: true
     },
     openrouter: {
         id: 'openrouter',
-        label: 'OpenRouter (Бесплатные модели)',
+        label: 'OpenRouter',
         baseUrl: 'https://openrouter.ai',
         defaultModel: 'openrouter/free',
         requiresKey: true

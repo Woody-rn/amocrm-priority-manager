@@ -8,7 +8,7 @@ import {
     AI_PANEL_MIN_WIDTH,
     AI_PANEL_MAX_WIDTH
 } from '../shared/constants';
-import { getIcon } from '../shared/icons';
+import { getIcon, getStatusBadge  } from '../shared/icons';
 
 export class AiPanel {
     private aiService = new DealAnalysisService();
@@ -228,9 +228,7 @@ export class AiPanel {
                 ${statusCfg ? `
                     <div class="ai-rec-row">
                         <span>Рекомендация:</span>
-                        <span class="ai-rec-badge" style="background: ${statusCfg.color}; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 11px;">
-                            ${getIcon(statusCfg.icon, 12)} ${statusCfg.label}
-                        </span>
+                        ${getStatusBadge(statusCfg)}
                     </div>
                 ` : ''}
                 <div class="ai-desc-box">

@@ -22,7 +22,8 @@
     "http://*.amocrm.ru/*",
     "https://*.mistral.ai/*",
     "https://*.yandex.net/*",
-    "https://*.sberbank.ru/*"
+    "https://*.sberbank.ru/*",
+    "https://*.giga.chat/*"
   ],
   "action": {
     "default_popup": "popup/popup.html",
