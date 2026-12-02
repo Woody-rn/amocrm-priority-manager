@@ -64,10 +64,26 @@ ${statusDictionary}
 
             `ДРУГИЕ СДЕЛКИ ЭТОЙ КОМПАНИИ:\n${relatedText}`,
 
+
             `1. ЗАДАЧИ И ИТОГИ ПО СДЕЛКЕ:\n${dealTasksText}`,
 
             `2. ПРИМЕЧАНИЯ ПО СДЕЛКЕ:\n${notesText}`
         ];
+
+        if (context.kodeksStatus) {
+            const ks = context.kodeksStatus;
+            const stateMap: Record<string, string> = {
+                free: 'Свободна для закрепления (ТЭ)',
+                assigned_other: 'Закреплена за другим дилером / действующий клиент конкурента (ТЭ)',
+                assigned_us: 'Закреплена за нашей компанией (ООО «ИнфоИндастри»)',
+                not_found: 'Не найдена в базах Кодекс'
+            };
+            const tillPart = ks.till ? ` | Действует до: ${ks.till}` : '';
+            const dealerPart = ks.partnerName ? ` | Дилер: ${ks.partnerName}` : '';
+            sections.push(
+                `СТАТУС ЗАКРЕПЛЕНИЯ В СИСТЕМЕ КОДЕКС (ТЭ):\n- Статус: ${stateMap[ks.state] || ks.rawText}${dealerPart}${tillPart}\n- Подробно: ${ks.rawText}`
+            );
+        }
 
         // 3. Почта (добавляем блок, если есть переписка)
         if (context.emails.length > 0) {

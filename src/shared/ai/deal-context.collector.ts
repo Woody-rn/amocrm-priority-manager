@@ -2,6 +2,7 @@ import type { DealAnalysisContext, DealNoteItem, DealTaskItem } from './types';
 import { StorageService } from '../storage';
 import { AMO_API_CONFIG } from '../constants';
 import { getCompanyGroupKey, buildClientIndexes } from '../utils/build-client-indexes';
+import { KodeksStorageService } from '../kodeks-storage.service';
 
 interface RawLeadDetail {
     id: number;
@@ -36,6 +37,7 @@ interface RawTask {
 
 export class DealContextCollector {
     private storage = new StorageService();
+    private kodeksStorage = new KodeksStorageService();
 
     async collect(leadId: string): Promise<DealAnalysisContext> {
         const {
@@ -196,6 +198,9 @@ export class DealContextCollector {
             }
         }
 
+        const resolvedInn = companyInn || existingClient?.originalCompanyINN || null;
+        const kodeksStatus = await this.kodeksStorage.getByInn(resolvedInn);
+
         return {
             leadId,
             leadName: lead.name,
@@ -204,7 +209,8 @@ export class DealContextCollector {
             currentStatus,
             customFields: [],
             companyName: companyName || existingClient?.originalCompanyName || null,
-            companyInn: companyInn || existingClient?.originalCompanyINN || null,
+            companyInn: resolvedInn,
+            kodeksStatus,
             otherCompanyDeals,
             tasks,
             notes: notes.slice(-aiMaxContextNotes),

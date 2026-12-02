@@ -1,4 +1,4 @@
-import type { ClientStatus } from '../types';
+import type { ClientStatus, KodeksCheckResult } from '../types';
 
 export interface AiAnalyzeRequest {
     leadId: string;
@@ -39,6 +39,7 @@ export interface DealAnalysisContext {
     customFields: Array<{ name: string; value: string }>;
     companyName: string | null;
     companyInn: string | null;
+    kodeksStatus: KodeksCheckResult | null;
     otherCompanyDeals: Array<{ name: string; funnel: string | null; status: ClientStatus }>;
     tasks: DealTaskItem[];
     notes: DealNoteItem[];

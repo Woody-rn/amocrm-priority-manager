@@ -37,9 +37,10 @@ export const STORAGE_KEYS = {
     groupTasksByDate: 'groupTasksByDate',
     customStatusColors: 'customStatusColors',
     lastApiSyncAt: 'lastApiSyncAt',
-    aiPanelWidth: 'aiPanelWidth'
+    aiPanelWidth: 'aiPanelWidth',
+    kodeksRegistry: 'kodeksRegistry',
+    lastKodeksSyncAt: 'lastKodeksSyncAt'
 } as const;
-
 
 // ====SIDEBAR HANDLE (ручка "Панель")========================
 
@@ -69,4 +70,14 @@ export const AMO_API_CONFIG = {
     aiMaxContextNotes: 100
 } as const;
 
+// ====KODEKS MONITORING=======================================
+
+// ====KODEKS MONITORING=======================================
+
+export const KODEKS_CONFIG = {
+    baseUrl: 'https://search.kodeks.ru',
+    requestDelayMs: 500,
+    autoSyncIntervalMs: 24 * 60 * 60 * 1000, // 1 раз в 24 часа
+    ourCompanyKeyword: 'инфоиндастри'
+} as const;
 

@@ -410,12 +410,17 @@ body {
 .btn-small {
     padding: 4px 10px;
     font-size: 12px;
-    border: 1px solid var(--border-color, #ddd);
     border-radius: 4px;
-    background: var(--bg-card, #fff);
     cursor: pointer;
     transition: all 0.2s;
 }
+
+.btn-small:not(.btn-primary):not(.btn-danger) {
+    border: 1px solid var(--border-color, #ddd);
+    background: var(--bg-card, #fff);
+    color: var(--text-main, #333);
+}
+
 
 .btn-small:hover {
     background: var(--bg-hover, #f0f0f0);
@@ -1694,4 +1699,55 @@ body.theme-dark .feature-onboarding-title svg {
     outline: none;
     border-color: var(--primary-color, #2196f3);
     box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.15);
+}
+/* ====MONITORING TABLE COMPACT COLUMNS======================= */
+.monitoring-table th,
+.monitoring-table td {
+    padding: 8px 9px;
+}
+
+.monitoring-table th:nth-child(1),
+.monitoring-table td:nth-child(1) {
+    max-width: 240px;
+}
+
+.monitoring-table th:nth-child(2),
+.monitoring-table td:nth-child(2) {
+    width: 105px;
+    white-space: nowrap;
+}
+
+.monitoring-table th:nth-child(3),
+.monitoring-table td:nth-child(3) {
+    max-width: 260px;
+}
+
+.monitoring-table th:nth-child(4),
+.monitoring-table td:nth-child(4) {
+    width: 135px;
+    white-space: nowrap;
+}
+
+.monitoring-table th:nth-child(5),
+.monitoring-table td:nth-child(5) {
+    max-width: 190px;
+}
+
+.monitoring-table th:nth-child(6),
+.monitoring-table td:nth-child(6) {
+    width: 95px;
+    white-space: nowrap;
+}
+
+.monitoring-table th:nth-child(7),
+.monitoring-table td:nth-child(7) {
+    width: 105px;
+    white-space: nowrap;
+}
+
+.monitoring-table th:nth-child(8),
+.monitoring-table td:nth-child(8) {
+    width: 68px;
+    text-align: right;
+    white-space: nowrap;
 }

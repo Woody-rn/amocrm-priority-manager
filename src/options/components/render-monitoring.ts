@@ -1,0 +1,317 @@
+import type { Client, KodeksCheckResult } from '../../shared/types';
+import { StorageService } from '../../shared/storage';
+import { SettingsService } from '../../shared/settings';
+import { KodeksStorageService } from '../../shared/kodeks-storage.service';
+import { KODEKS_CONFIG } from '../../shared/constants';
+import { getIcon } from '../../shared/icons';
+
+type MonitoringFilter = 'all' | 'free' | 'due' | 'assigned_other' | 'assigned_us';
+
+interface CompanyMonitoringRow {
+    inn: string;
+    companyName: string;
+    deals: Client[];
+    record: KodeksCheckResult | null;
+    isDue: boolean;
+}
+
+const storage = new StorageService();
+const settingsService = new SettingsService();
+const kodeksStorage = new KodeksStorageService();
+
+let isBatchRunning = false;
+let stopBatchRequested = false;
+
+export async function renderMonitoring(container: HTMLElement): Promise<void> {
+    const [clients, registry, settings] = await Promise.all([
+        storage.getAllClients(),
+        kodeksStorage.getRegistry(),
+        settingsService.getSettings()
+    ]);
+
+    const byInn = new Map<string, { companyName: string; deals: Client[] }>();
+
+    for (const c of clients) {
+        const inn = c.originalCompanyINN?.trim();
+        if (!inn || !/^\d{10,12}$/.test(inn)) continue;
+
+        const entry = byInn.get(inn) || {
+            companyName: c.originalCompanyName || c.parserCompanyName || c.name,
+            deals: []
+        };
+        entry.deals.push(c);
+        if (c.originalCompanyName) entry.companyName = c.originalCompanyName;
+        byInn.set(inn, entry);
+    }
+
+    const rows: CompanyMonitoringRow[] = Array.from(byInn.entries()).map(([inn, info]) => {
+        const record = registry[inn] || null;
+        const isDue =
+            !record ||
+            (record.state !== 'assigned_us' && Boolean(record.till && kodeksStorage.isTillExpired(record.till)));
+
+        return {
+            inn,
+            companyName: record?.companyName || info.companyName,
+            deals: info.deals,
+            record,
+            isDue
+        };
+    });
+
+    const freeCount = rows.filter((r) => r.record?.state === 'free').length;
+    const otherCount = rows.filter((r) => r.record?.state === 'assigned_other').length;
+    const usCount = rows.filter((r) => r.record?.state === 'assigned_us').length;
+    const dueCount = rows.filter((r) => r.isDue).length;
+
+    let currentFilter: MonitoringFilter = 'all';
+    let searchQuery = '';
+
+    container.innerHTML = `
+        <div class="options-card options-card--wide" style="margin-bottom: 20px;">
+            <div class="chart-header" style="margin-bottom: 12px;">
+                <div>
+                    <h2 style="margin: 0 0 4px;">Мониторинг закрепления в системе Кодекс (ТЭ)</h2>
+                    <span class="settings-card-hint">
+                        Проверяются все компании с ИНН (по любым воронкам). Закреплённые компании пропускаются до даты окончания (till).
+                    </span>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                    <label class="checkbox-label" style="margin-right: 6px;">
+                        <input type="checkbox" id="kodeksAutoSyncCheckbox" ${settings.kodeksAutoSyncEnabled ? 'checked' : ''}>
+                        <span>Автопроверка 1 раз в день</span>
+                    </label>
+                    <a href="${KODEKS_CONFIG.baseUrl}/monitoring" target="_blank" rel="noopener noreferrer" class="btn">
+                        ${getIcon('externalLink', 14)} Открыть портал Кодекс
+                    </a>
+                    <button type="button" id="kodeksRunDueBtn" class="btn btn-primary">
+                        ${getIcon('statusRenewal', 14)} Проверить (${dueCount})
+                    </button>
+                </div>
+            </div>
+
+            <!-- Прогресс-бар пакетной проверки -->
+            <div id="kodeksProgressBox" style="display: none; padding: 10px 14px; border-radius: 8px; background: rgba(33, 150, 243, 0.08); border: 1px solid rgba(33, 150, 243, 0.25); margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 12px;">
+                <span id="kodeksProgressText" style="font-size: 13px; font-weight: 500;">Подготовка...</span>
+                <button type="button" id="kodeksStopBtn" class="btn btn-small btn-danger">Остановить</button>
+            </div>
+
+            <!-- Фильтры-счётчики -->
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;" id="kodeksFilterPills">
+                <button type="button" class="btn btn-small chart-btn active" data-kfilter="all">Все с ИНН (${rows.length})</button>
+                <button type="button" class="btn btn-small chart-btn" data-kfilter="free">Свободны (${freeCount})</button>
+                <button type="button" class="btn btn-small chart-btn" data-kfilter="due">К проверке (${dueCount})</button>
+                <button type="button" class="btn btn-small chart-btn" data-kfilter="assigned_other">Заняты конкурентами (${otherCount})</button>
+                <button type="button" class="btn btn-small chart-btn" data-kfilter="assigned_us">Наши закреплённые (${usCount})</button>
+            </div>
+
+            <div class="table-controls">
+                <input type="text" id="kodeksSearchInput" class="table-search" placeholder="Поиск по компании, ИНН или дилеру...">
+            </div>
+
+            <div class="table-wrapper">
+                <table class="data-table monitoring-table">
+                    <thead>
+                        <tr>
+                            <th>Компания</th>
+                            <th>ИНН</th>
+                            <th>Сделки в amoCRM</th>
+                            <th>Статус ТЭ (Кодекс)</th>
+                            <th>Дилер</th>
+                            <th>Действует до</th>
+                            <th>Проверено</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="kodeksTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    const tbody = container.querySelector('#kodeksTableBody') as HTMLElement;
+    const baseUrl = (settings.baseUrl || '').replace(/\/+$/, '');
+
+    const renderRows = () => {
+        const q = searchQuery.toLowerCase().trim();
+        const filtered = rows.filter((r) => {
+            if (currentFilter === 'free' && r.record?.state !== 'free') return false;
+            if (currentFilter === 'assigned_other' && r.record?.state !== 'assigned_other') return false;
+            if (currentFilter === 'assigned_us' && r.record?.state !== 'assigned_us') return false;
+            if (currentFilter === 'due' && !r.isDue) return false;
+
+            if (q) {
+                const hay = [r.companyName, r.inn, r.record?.partnerName, r.record?.rawText]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 24px;">Нет компаний по выбранному фильтру</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = filtered
+            .map((r) => {
+                const portalUrl = `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(r.inn)}`;
+                const dealsLinks = r.deals
+                    .map((d) => {
+                        const href = d.leadId ? `${baseUrl}/leads/detail/${d.leadId}` : '#';
+                        return `<a href="${href}" target="_blank" style="display: block; font-size: 12px; color: var(--primary-color, #2196f3); text-decoration: none;">${escapeHtml(d.name)}</a>`;
+                    })
+                    .join('');
+
+                let statusHtml = `<span style="color: var(--text-light, #888);">Не проверялось</span>`;
+                if (r.record) {
+                    if (r.record.state === 'free') {
+                        statusHtml = `<span style="color: #16a34a; font-weight: 600;">✅ Свободна</span>`;
+                    } else if (r.record.state === 'assigned_us') {
+                        statusHtml = `<span style="color: #2563eb; font-weight: 600;">🛡️ Закреплена за нами</span>`;
+                    } else if (r.record.state === 'not_found') {
+                        statusHtml = `<span style="color: #6b7280;">Не найдена</span>`;
+                    } else {
+                        statusHtml = `<span style="color: #dc2626; font-weight: 600;">🔒 Занята</span>`;
+                    }
+                }
+
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(r.companyName)}</strong></td>
+                        <td style="font-family: monospace;">${r.inn}</td>
+                        <td>${dealsLinks}</td>
+                        <td>${statusHtml}</td>
+                        <td>${escapeHtml(r.record?.partnerName || '—')}</td>
+                        <td>${escapeHtml(r.record?.till || '—')}</td>
+                        <td style="font-size: 12px; white-space: nowrap;">${
+                    r.record
+                        ? new Date(r.record.checkedAt).toLocaleString('ru-RU', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        })
+                        : '—'
+                }</td>
+
+                        <td style="white-space: nowrap;">
+                            <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-small" title="Открыть в Кодексе">
+                                ${getIcon('externalLink', 12)}
+                            </a>
+                            <button type="button" class="btn btn-small kodeks-single-recheck" data-inn="${r.inn}" title="Перепроверить ИНН">
+                                ${getIcon('reset', 12)}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            })
+            .join('');
+
+        tbody.querySelectorAll('.kodeks-single-recheck').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const inn = (btn as HTMLButtonElement).dataset.inn;
+                if (!inn) return;
+                (btn as HTMLButtonElement).disabled = true;
+
+                const res = (await chrome.runtime.sendMessage({
+                    action: 'kodeksCheckInn',
+                    inn
+                })) as { success: boolean; authRequired?: boolean; error?: string };
+
+                if (res?.authRequired) {
+                    alert('Авторизуйтесь на портале search.kodeks.ru в соседней вкладке и повторите проверку.');
+                    window.open(`${KODEKS_CONFIG.baseUrl}/monitoring?query=${inn}`, '_blank');
+                } else if (!res?.success) {
+                    alert(`Ошибка: ${res?.error || 'Не удалось проверить ИНН'}`);
+                }
+
+                await renderMonitoring(container);
+            });
+        });
+    };
+
+    renderRows();
+
+    container.querySelectorAll('[data-kfilter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            currentFilter = ((btn as HTMLElement).dataset.kfilter as MonitoringFilter) || 'all';
+            container.querySelectorAll('[data-kfilter]').forEach((b) => b.classList.toggle('active', b === btn));
+            renderRows();
+        });
+    });
+
+    container.querySelector('#kodeksSearchInput')?.addEventListener('input', (e) => {
+        searchQuery = (e.target as HTMLInputElement).value;
+        renderRows();
+    });
+
+    container.querySelector('#kodeksAutoSyncCheckbox')?.addEventListener('change', async (e) => {
+        const autoEnabled = (e.target as HTMLInputElement).checked;
+        await settingsService.saveSettings({ kodeksAutoSyncEnabled: autoEnabled });
+    });
+
+    const runBtn = container.querySelector('#kodeksRunDueBtn') as HTMLButtonElement | null;
+    const progressBox = container.querySelector('#kodeksProgressBox') as HTMLElement | null;
+    const progressText = container.querySelector('#kodeksProgressText') as HTMLElement | null;
+    const stopBtn = container.querySelector('#kodeksStopBtn') as HTMLButtonElement | null;
+
+    stopBtn?.addEventListener('click', () => {
+        stopBatchRequested = true;
+    });
+
+    runBtn?.addEventListener('click', async () => {
+        if (isBatchRunning) return;
+
+        const queue = rows.filter((r) => r.isDue).map((r) => r.inn);
+        if (queue.length === 0) {
+            alert('Все компании с ИНН уже проверены и актуальны!');
+            return;
+        }
+
+        isBatchRunning = true;
+        stopBatchRequested = false;
+        if (runBtn) runBtn.disabled = true;
+        if (progressBox) progressBox.style.display = 'flex';
+
+        try {
+            for (let i = 0; i < queue.length; i++) {
+                if (stopBatchRequested) break;
+
+                const inn = queue[i];
+                if (progressText) {
+                    progressText.textContent = `⏳ Проверяем ИНН ${inn} (${i + 1} из ${queue.length})...`;
+                }
+
+                const res = (await chrome.runtime.sendMessage({
+                    action: 'kodeksCheckInn',
+                    inn
+                })) as { success: boolean; authRequired?: boolean; error?: string };
+
+                if (res?.authRequired) {
+                    alert('Сессия на search.kodeks.ru не активна. Войдите на портал в новой вкладке и запустите проверку снова.');
+                    window.open(`${KODEKS_CONFIG.baseUrl}/monitoring`, '_blank');
+                    break;
+                }
+
+                if (i + 1 < queue.length && !stopBatchRequested) {
+                    await new Promise((r) => setTimeout(r, KODEKS_CONFIG.requestDelayMs));
+                }
+            }
+        } finally {
+            isBatchRunning = false;
+            await renderMonitoring(container);
+        }
+    });
+}
+
+function escapeHtml(str: string): string {
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}

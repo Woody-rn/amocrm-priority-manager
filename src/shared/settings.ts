@@ -26,6 +26,7 @@ export interface AppSettings {
     aiApiKey: string;
     aiModel: string;
     aiSystemPrompt: string;
+    kodeksAutoSyncEnabled: boolean;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -38,7 +39,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     aiBaseUrl: 'https://openrouter.ai',
     aiApiKey: '',
     aiModel: 'openrouter/free',
-    aiSystemPrompt: DEFAULT_AI_SYSTEM_PROMPT
+    aiSystemPrompt: DEFAULT_AI_SYSTEM_PROMPT,
+    kodeksAutoSyncEnabled: true,
 };
 
 export class SettingsService {

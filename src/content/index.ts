@@ -18,6 +18,8 @@ import { groupListRowsByDate } from './date-grouper';
 import { AiPanel } from './ai-panel';
 import { AmoApiService } from '../shared/amo-api.service';
 import { SyncToast } from './sync-toast';
+import { KodeksStorageService } from '../shared/kodeks-storage.service';
+import { KODEKS_CONFIG } from '../shared/constants';
 
 class ContentApp {
     private storage = new StorageService();
@@ -29,6 +31,8 @@ class ContentApp {
     );
     private diag = new DiagnosticsService('content');
     private aiPanel = new AiPanel();
+
+    private kodeksStorage = new KodeksStorageService();
 
     private extractor: IClientExtractor | null = null;
     private resolver: StatusResolver | null = null;
@@ -59,12 +63,13 @@ class ContentApp {
         this.diag.log('INIT started');
 
         await this.loadStatusConfig();
+        await this.loadKodeksRegistry();
         await this.loadVisibilitySettings();
         await this.syncAppSettings();
         await this.createHandle();
-        this.diag.log('Handle created');
         await this.refresh();
         void this.checkAndRunAutoSync();
+        void this.checkAndRunKodeksDailySync();
         this.setupWindowMessageListener();
 
         this.diag.log('Initial refresh done');
@@ -106,6 +111,11 @@ class ContentApp {
         chrome.storage.onChanged.addListener((changes, namespace) => {
             if (namespace !== 'local') return;
 
+            if (changes[STORAGE_KEYS.kodeksRegistry]) {
+                this.highlighter.setKodeksRegistry(changes[STORAGE_KEYS.kodeksRegistry].newValue || {});
+                this.render();
+            }
+
             if (changes[STORAGE_KEYS.customStatusColors]) {
                 this.statusConfig = mergeStatusConfig(changes[STORAGE_KEYS.customStatusColors].newValue);
                 this.applyStatusConfig();
@@ -134,6 +144,58 @@ class ContentApp {
                 this.render();
             }
         });
+    }
+
+    private async loadKodeksRegistry(): Promise<void> {
+        const registry = await this.kodeksStorage.getRegistry();
+        this.highlighter.setKodeksRegistry(registry);
+    }
+
+    private async checkAndRunKodeksDailySync(): Promise<void> {
+        const [clients, registry, storageData, settings] = await Promise.all([
+            this.storage.getAllClients(),
+            this.kodeksStorage.getRegistry(),
+            chrome.storage.local.get([STORAGE_KEYS.lastKodeksSyncAt, 'kodeksSyncLockUntil']),
+            this.settingsService.getSettings()
+        ]);
+
+        if (!settings.kodeksAutoSyncEnabled) return;
+
+        const lockUntil = (storageData.kodeksSyncLockUntil as number) || 0;
+        if (Date.now() < lockUntil) return;
+
+        const lastSync = (storageData[STORAGE_KEYS.lastKodeksSyncAt] as number) || 0;
+        if (Date.now() - lastSync < KODEKS_CONFIG.autoSyncIntervalMs) return;
+
+        const innsToCheck = this.kodeksStorage.collectInnsForDailySync(
+            clients,
+            registry
+        );
+
+        if (innsToCheck.length === 0) {
+            await chrome.storage.local.set({ [STORAGE_KEYS.lastKodeksSyncAt]: Date.now() });
+            return;
+        }
+
+        await chrome.storage.local.set({ kodeksSyncLockUntil: Date.now() + 10 * 60 * 1000 });
+        try {
+            for (const inn of innsToCheck) {
+                const res = (await chrome.runtime.sendMessage({
+                    action: 'kodeksCheckInn',
+                    inn
+                })) as { success: boolean; authRequired?: boolean };
+
+                if (res?.authRequired) {
+                    // Если пользователь не авторизован на search.kodeks.ru — тихо прерываем до следующего раза
+                    break;
+                }
+
+                await new Promise((r) => setTimeout(r, KODEKS_CONFIG.requestDelayMs));
+            }
+            await chrome.storage.local.set({ [STORAGE_KEYS.lastKodeksSyncAt]: Date.now() });
+        } finally {
+            await chrome.storage.local.remove('kodeksSyncLockUntil');
+        }
     }
 
     // ====REFRESH==============================================

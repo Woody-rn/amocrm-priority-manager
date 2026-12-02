@@ -1,4 +1,5 @@
-import type { Client, ClientStatus, StatusConfig } from '../shared/types';
+import type { Client, ClientStatus, KodeksCheckResult, KodeksRegistryMap, StatusConfig } from '../shared/types';
+import { KODEKS_CONFIG } from '../shared/constants';
 import { STATUS_CONFIG } from '../shared/statuses';
 import { getIcon } from '../shared/icons';
 import { getAccessibleTextColor, hexToRgba } from '../shared/utils/color-math';
@@ -14,6 +15,11 @@ export class Highlighter {
 
   private statusConfig: Record<ClientStatus, StatusConfig> = STATUS_CONFIG;
   private highlightOpacity = 0.15;
+  private kodeksRegistry: KodeksRegistryMap = {};
+
+  setKodeksRegistry(registry: KodeksRegistryMap): void {
+    this.kodeksRegistry = registry;
+  }
 
   setStatusConfig(config: Record<ClientStatus, StatusConfig>): void {
     this.statusConfig = config;
@@ -145,8 +151,119 @@ export class Highlighter {
     }
 
     this.appendAiBadge(wrapper, status, client);
+    this.appendKodeksControl(wrapper, client);
 
     element.insertAdjacentElement('afterend', wrapper);
+  }
+
+  private appendKodeksControl(container: HTMLElement, client: Client | null): void {
+    const inn = client?.originalCompanyINN?.trim();
+    if (!inn || !/^\d{10,12}$/.test(inn)) return;
+
+    const group = document.createElement('span');
+    group.className = 'priority-kodeks-group';
+
+    const record: KodeksCheckResult | undefined = this.kodeksRegistry[inn];
+    const portalUrl = `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(inn)}`;
+
+    const runCheck = async (triggerEl: HTMLElement, fallbackHtml: string) => {
+      if (triggerEl.dataset.loading === '1') return;
+      triggerEl.dataset.loading = '1';
+      triggerEl.classList.add('priority-kodeks-spin');
+
+      try {
+        const res = (await chrome.runtime.sendMessage({
+          action: 'kodeksCheckInn',
+          inn
+        })) as { success: boolean; result?: KodeksCheckResult; authRequired?: boolean; error?: string } | undefined;
+
+        if (!res) {
+          triggerEl.innerHTML = fallbackHtml;
+          triggerEl.title = 'Нет ответа от фонового скрипта. Обновите расширение в browser://extensions';
+          return;
+        }
+
+        if (res.authRequired) {
+          triggerEl.innerHTML = fallbackHtml;
+          triggerEl.title = 'Требуется вход на search.kodeks.ru';
+          window.open(portalUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+
+        if (!res.success) {
+          triggerEl.innerHTML = fallbackHtml;
+          triggerEl.title = `Ошибка: ${res.error || 'Не удалось проверить'}`;
+          console.warn('[Kodeks Check]', res.error);
+        }
+      } catch (err) {
+        triggerEl.innerHTML = fallbackHtml;
+        triggerEl.title = `Ошибка связи: ${(err as Error).message}`;
+        console.warn('[Kodeks Check]', err);
+      } finally {
+        delete triggerEl.dataset.loading;
+        triggerEl.classList.remove('priority-kodeks-spin');
+      }
+    };
+
+    if (!record) {
+      const checkBtn = document.createElement('button');
+      const idleHtml = `${getIcon('search', 11)} <span>Кодекс</span>`;
+      checkBtn.type = 'button';
+      checkBtn.className = 'priority-kodeks-badge priority-kodeks-badge--unchecked';
+      checkBtn.title = `Проверить закрепление ИНН ${inn} на search.kodeks.ru`;
+      checkBtn.innerHTML = idleHtml;
+      checkBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        checkBtn.innerHTML = `${getIcon('loading', 11)} <span>Проверка...</span>`;
+        void runCheck(checkBtn, idleHtml);
+      });
+      group.appendChild(checkBtn);
+      container.appendChild(group);
+      return;
+    }
+
+    const badgeLink = document.createElement('a');
+    badgeLink.href = portalUrl;
+    badgeLink.target = '_blank';
+    badgeLink.rel = 'noopener noreferrer';
+
+    if (record.state === 'free') {
+      badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--free';
+      badgeLink.innerHTML = `${getIcon('checkCircle', 11)} <span>Кодекс: Свободен</span>`;
+    } else if (record.state === 'assigned_us') {
+      badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--us';
+      badgeLink.innerHTML = `${getIcon('check', 11)} <span>Кодекс: Наш клиент</span>`;
+    } else if (record.state === 'not_found') {
+      badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--not-found';
+      badgeLink.innerHTML = `${getIcon('info', 11)} <span>Кодекс: Не найден</span>`;
+    } else {
+      badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--other';
+      const shortPartner = record.partnerName
+          ? record.partnerName.replace(/ООО\s*|ЗАО\s*|АО\s*|["«»]|\(\d+\)/g, '').trim()
+          : 'Занят';
+      const tillLabel = record.till ? ` до ${record.till}` : '';
+      badgeLink.innerHTML = `${getIcon('warning', 11)} <span>Кодекс: ${shortPartner}${tillLabel}</span>`;
+    }
+
+    const checkedDate = new Date(record.checkedAt).toLocaleString('ru-RU');
+    badgeLink.title = `${record.rawText}${record.partnerName ? `\nДилер: ${record.partnerName}` : ''}${record.till ? `\nДо: ${record.till}` : ''}\nПроверено: ${checkedDate}\nНажмите, чтобы открыть на портале Кодекс`;
+
+    const refreshBtn = document.createElement('button');
+    const refreshIdleHtml = getIcon('reset', 11);
+    refreshBtn.type = 'button';
+    refreshBtn.className = 'priority-kodeks-refresh';
+    refreshBtn.title = 'Перепроверить статус в Кодексе сейчас';
+    refreshBtn.innerHTML = refreshIdleHtml;
+    refreshBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void runCheck(refreshBtn, refreshIdleHtml);
+    });
+
+    group.appendChild(badgeLink);
+    group.appendChild(refreshBtn);
+    container.appendChild(group);
   }
 
   private addInlineBadge(element: HTMLElement, status: ClientStatus, client: Client | null): void {
@@ -159,6 +276,37 @@ export class Highlighter {
 
     element.appendChild(badge);
     this.appendAiBadge(element, status, client);
+    this.appendInlineKodeksShield(element, client);
+  }
+  private appendInlineKodeksShield(container: HTMLElement, client: Client | null): void {
+    const inn = client?.originalCompanyINN?.trim();
+    if (!inn) return;
+
+    const record = this.kodeksRegistry[inn];
+    if (!record || record.state === 'not_found') return;
+
+    const shield = document.createElement('a');
+    shield.href = `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(inn)}`;
+    shield.target = '_blank';
+    shield.rel = 'noopener noreferrer';
+    shield.addEventListener('click', (e) => e.stopPropagation());
+
+    if (record.state === 'free') {
+      shield.className = 'priority-kodeks-shield priority-kodeks-badge--free';
+      shield.innerHTML = getIcon('checkCircle', 11);
+    } else if (record.state === 'assigned_us') {
+      shield.className = 'priority-kodeks-shield priority-kodeks-badge--us';
+      shield.innerHTML = getIcon('check', 11);
+    } else {
+      shield.className = 'priority-kodeks-shield priority-kodeks-badge--other';
+      shield.innerHTML = getIcon('warning', 11);
+    }
+
+    const tillPart = record.till ? ` (до ${record.till})` : '';
+    const partnerPart = record.partnerName ? ` — ${record.partnerName}` : '';
+    shield.title = `Кодекс (ТЭ): ${record.rawText}${partnerPart}${tillPart}\nКлик — открыть на портале`;
+
+    container.appendChild(shield);
   }
 
   private appendAiBadge(container: HTMLElement, currentStatus: ClientStatus, client: Client | null): void {
@@ -194,6 +342,7 @@ export class Highlighter {
     element.querySelector(`.${this.COUNT_BADGE_CLASS}`)?.remove();
     element.querySelector('.priority-badge-ai')?.remove();
     element.querySelector('.priority-badge-ai-separator')?.remove();
+    element.querySelector('.priority-kodeks-shield')?.remove();
 
     if (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT') {
       const next = element.nextElementSibling;

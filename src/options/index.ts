@@ -24,6 +24,7 @@ import { DiagnosticsService } from '../shared/diagnostics';
 import { loadTableSettings, renderTable } from './components/render-table';
 import { STORAGE_KEYS } from '../shared/constants';
 import { getIcon, injectDataIcons } from '../shared/icons';
+import { renderMonitoring } from './components/render-monitoring';
 
 class OptionsApp {
     private storage = new StorageService();
@@ -55,10 +56,18 @@ class OptionsApp {
         this.addEventListeners();
         await this.renderChart('status');
         await this.renderTableTab();
+        await this.renderMonitoringTab();
         this.renderFeaturesAndHistory();
         this.renderIntegrationTab();
         await this.setupCloud();
         this.diag.log('Options init complete');
+    }
+
+    private async renderMonitoringTab(): Promise<void> {
+        const container = document.getElementById('monitoringContainer');
+        if (container) {
+            await renderMonitoring(container);
+        }
     }
 
     private renderVersion(): void {

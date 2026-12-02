@@ -1,6 +1,6 @@
-// ====BACKGROUND SERVICE WORKER===============================
+import { parseJsonSafe } from '../utils/parse-json-safe';
 
-interface AiCompletionMessage {
+export interface AiCompletionMessage {
     action: 'aiChatCompletion';
     payload: {
         baseUrl: string;
@@ -11,7 +11,6 @@ interface AiCompletionMessage {
     };
 }
 
-// Кэш временного OAuth-токена GigaChat (действует 30 минут)
 let gigaChatTokenCache: {
     authKey: string;
     accessToken: string;
@@ -29,7 +28,7 @@ async function getGigaChatAccessToken(rawAuthKey: string): Promise<string> {
         return gigaChatTokenCache.accessToken;
     }
 
-    const res = await fetch('https://ngw.devices.sberbank.ru:9443/api/v2/oauth', {
+    const res = await fetch('https://sberbank.ru', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -63,34 +62,7 @@ async function getGigaChatAccessToken(rawAuthKey: string): Promise<string> {
     return data.access_token;
 }
 
-chrome.runtime.onMessage.addListener((incomingMessage, _sender, sendResponse) => {
-    if (incomingMessage.action === 'openHelp') {
-        void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#features') });
-        sendResponse({ success: true });
-        return true;
-    }
-
-    if (incomingMessage.action === 'aiChatCompletion') {
-        void handleAiChatCompletion(incomingMessage as AiCompletionMessage)
-            .then((result) => sendResponse(result))
-            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
-        return true;
-    }
-
-    return false;
-});
-
-async function parseJsonSafe<T>(res: Response, stepName: string): Promise<T> {
-    const raw = await res.text();
-    try {
-        return JSON.parse(raw) as T;
-    } catch {
-        const snippet = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
-        throw new Error(`[${stepName}] Сервер вернул HTML вместо JSON (HTTP ${res.status}): ${snippet}`);
-    }
-}
-
-async function handleAiChatCompletion(
+export async function handleAiChatCompletion(
     req: AiCompletionMessage
 ): Promise<{ success: boolean; content?: string; error?: string }> {
     const { baseUrl, apiKey, model, systemPrompt, userPrompt } = req.payload;
@@ -136,9 +108,9 @@ async function handleAiChatCompletion(
         return { success: false, error: `Ошибка API нейросети (HTTP ${res.status}): ${errText.slice(0, 200)}` };
     }
 
-    const data = (await res.json()) as {
+    const data = await parseJsonSafe<{
         choices?: Array<{ message?: { content?: string } }>;
-    };
+    }>(res, `Chat API (${endpoint})`);
 
     const [firstChoice] = data.choices || [];
     const content = firstChoice?.message?.content;
@@ -149,17 +121,3 @@ async function handleAiChatCompletion(
 
     return { success: true, content };
 }
-
-// ====WEB NAVIGATION (SPA ROUTING)===========================
-
-chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
-    if (details.frameId !== 0) return;
-    if (!details.url.includes('amocrm.ru')) return;
-
-    chrome.tabs.sendMessage(details.tabId, {
-        action: 'urlChanged',
-        url: details.url
-    }).catch(() => {
-        // Игнорируем ошибку, если content script еще не загрузился
-    });
-});

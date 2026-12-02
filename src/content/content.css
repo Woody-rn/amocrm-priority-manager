@@ -488,3 +488,104 @@ body.theme-dark .priority-deal-count {
     margin-top: 8px;
     color: #1e293b;
 }
+
+/* ====KODEKS BADGE IN DEAL CARD============================== */
+.priority-kodeks-group {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    margin-left: 4px !important;
+}
+
+.priority-kodeks-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 3px 8px !important;
+    border-radius: 12px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    text-decoration: none !important;
+    cursor: pointer !important;
+    border: 1px solid transparent !important;
+    transition: filter 0.15s ease, transform 0.15s ease !important;
+}
+
+.priority-kodeks-badge:hover {
+    filter: brightness(0.95) !important;
+    transform: translateY(-1px) !important;
+}
+
+.priority-kodeks-badge--unchecked {
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+
+.priority-kodeks-badge--free {
+    background: #dcfce7 !important;
+    color: #166534 !important;
+    border-color: #86efac !important;
+}
+
+.priority-kodeks-badge--other {
+    background: #fee2e2 !important;
+    color: #991b1b !important;
+    border-color: #fca5a5 !important;
+}
+
+.priority-kodeks-badge--us {
+    background: #dbeafe !important;
+    color: #1e40af !important;
+    border-color: #93c5fd !important;
+}
+
+.priority-kodeks-badge--not-found {
+    background: #f3f4f6 !important;
+    color: #4b5563 !important;
+    border-color: #d1d5db !important;
+}
+
+.priority-kodeks-refresh {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 20px !important;
+    height: 20px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #475569 !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+}
+
+.priority-kodeks-refresh:hover {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+
+.priority-kodeks-spin svg {
+    animation: amo-spin 1s linear infinite !important;
+}
+/* ====COMPACT KODEKS SHIELD IN LISTS (/todo, /leads/list)==== */
+.priority-kodeks-shield {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 18px !important;
+    height: 18px !important;
+    margin-left: 5px !important;
+    border-radius: 50% !important;
+    vertical-align: middle !important;
+    text-decoration: none !important;
+    border: 1px solid transparent !important;
+    transition: transform 0.15s ease, filter 0.15s ease !important;
+}
+
+.priority-kodeks-shield:hover {
+    transform: scale(1.15) !important;
+    filter: brightness(0.95) !important;
+}

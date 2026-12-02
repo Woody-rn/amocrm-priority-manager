@@ -92,3 +92,24 @@ export interface TableSettings {
     visibleColumns: string[];
 }
 
+// ====KODEKS MONITORING=======================================
+
+export type KodeksAssignState =
+    | 'free'            // Свободна для закрепления по ТЭ
+    | 'assigned_other'  // Закреплена за другим дилером / действующий у конкурента
+    | 'assigned_us'     // Закреплена за нами (ИнфоИндастри)
+    | 'not_found';      // ИНН не найден в ЕГРЮЛ/Кодексе
+
+export interface KodeksCheckResult {
+    inn: string;
+    state: KodeksAssignState;
+    companyName: string | null;
+    partnerName: string | null;
+    till: string | null;       // Дата окончания закрепления (если указана)
+    rawText: string;           // Исходный статус (например, "ТЭ: Организация доступна...")
+    checkedAt: string;         // ISO-дата последней проверки
+}
+
+export type KodeksRegistryMap = Record<string, KodeksCheckResult>;
+
+

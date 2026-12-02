@@ -1,0 +1,96 @@
+import type { Client, KodeksCheckResult, KodeksRegistryMap } from './types';
+import { STORAGE_KEYS, KODEKS_CONFIG } from './constants';
+
+export class KodeksStorageService {
+    private storage = chrome.storage.local;
+
+    async getRegistry(): Promise<KodeksRegistryMap> {
+        const res = await this.storage.get(STORAGE_KEYS.kodeksRegistry);
+        return (res[STORAGE_KEYS.kodeksRegistry] as KodeksRegistryMap) || {};
+    }
+
+    async getByInn(inn: string | null | undefined): Promise<KodeksCheckResult | null> {
+        if (!inn) return null;
+        const cleanInn = inn.trim();
+        if (!cleanInn) return null;
+        const registry = await this.getRegistry();
+        return registry[cleanInn] || null;
+    }
+
+    async saveResult(result: KodeksCheckResult): Promise<void> {
+        const registry = await this.getRegistry();
+        registry[result.inn] = result;
+        await this.storage.set({ [STORAGE_KEYS.kodeksRegistry]: registry });
+    }
+
+    async saveBatch(results: KodeksCheckResult[]): Promise<void> {
+        if (results.length === 0) return;
+        const registry = await this.getRegistry();
+        for (const item of results) {
+            registry[item.inn] = item;
+        }
+        await this.storage.set({ [STORAGE_KEYS.kodeksRegistry]: registry });
+    }
+
+    /**
+     * Проверяет, истекла ли дата закрепления till (поддерживает YYYY-MM-DD и DD.MM.YYYY).
+     */
+    isTillExpired(till: string | null): boolean {
+        if (!till) return false;
+        const clean = till.trim();
+
+        let targetMs = NaN;
+        const ruMatch = clean.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+        if (ruMatch) {
+            const [, dd, mm, yyyy] = ruMatch;
+            targetMs = new Date(`${yyyy}-${mm}-${dd}T23:59:59`).getTime();
+        } else {
+            targetMs = new Date(clean).getTime();
+        }
+
+        if (Number.isNaN(targetMs)) return false;
+        return Date.now() > targetMs;
+    }
+
+    /**
+     * Возвращает список уникальных ИНН для ежедневной автопроверки:
+     * 1) только компании, у которых есть сделки в целевых воронках (Норма / Техэксперт / Кодекс);
+     * 2) исключает ИНН с действующей (неистёкшей) датой till.
+     */
+    collectInnsForDailySync(
+        clients: Client[],
+        registry: KodeksRegistryMap
+    ): string[] {
+        const eligibleInns = new Set<string>();
+
+        for (const client of clients) {
+            const inn = client.originalCompanyINN?.trim();
+            if (!inn || !/^\d{10,12}$/.test(inn)) continue;
+            eligibleInns.add(inn);
+        }
+
+        const result: string[] = [];
+        for (const inn of eligibleInns) {
+            const existing = registry[inn];
+            if (!existing) {
+                result.push(inn);
+                continue;
+            }
+
+            if (existing.state === 'assigned_us') continue;
+
+            if (existing.till && !this.isTillExpired(existing.till)) {
+                continue;
+            }
+
+            const ageMs = Date.now() - new Date(existing.checkedAt).getTime();
+            if (ageMs < KODEKS_CONFIG.autoSyncIntervalMs - 4 * 60 * 60 * 1000) {
+                continue;
+            }
+
+            result.push(inn);
+        }
+
+        return result;
+    }
+}
