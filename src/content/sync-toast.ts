@@ -49,4 +49,13 @@ export class SyncToast {
             this.hideTimer = null;
         }
     }
+
+    showInfo(text: string, autoHideMs = 3500): void {
+        this.clearTimer();
+        const toast = this.ensureElement();
+        toast.className = 'amo-sync-toast amo-sync-toast--info';
+        toast.innerHTML = `${getIcon('info', 16)} <span>${text}</span>`;
+
+        this.hideTimer = setTimeout(() => this.hide(), autoHideMs);
+    }
 }

@@ -363,6 +363,12 @@ body.theme-dark .priority-deal-count {
     border: 1px solid #334155;
 }
 
+.amo-sync-toast--info {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #3b82f6;
+}
+
 .amo-sync-toast--loading svg {
     animation: amo-spin 1s linear infinite;
 }

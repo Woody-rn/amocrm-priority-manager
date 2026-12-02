@@ -412,8 +412,8 @@ class ContentApp {
             () => this.getSavedSidebarWidth(),
             (width) => this.saveSidebarWidth(width),
             () => {
-                if (this.aiPanel) {
-                    this.aiPanel.openFromHandle();
+                if (!this.aiPanel.openFromHandle()) {
+                    this.syncToast.showInfo('Откройте карточку любой сделки, чтобы запустить ИИ-анализ');
                 }
             }
         );

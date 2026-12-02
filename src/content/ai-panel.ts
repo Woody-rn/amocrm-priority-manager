@@ -381,8 +381,9 @@ export class AiPanel {
         }
     }
 
-    public openFromHandle(): void {
-        if (!this.currentLeadId) return;
+    public openFromHandle(): boolean {
+        if (!this.currentLeadId) return false;
         this.open();
+        return true;
     }
 }
