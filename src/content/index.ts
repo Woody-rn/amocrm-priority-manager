@@ -43,6 +43,9 @@ class ContentApp {
     private syncToast = new SyncToast();
     private isApiSyncing = false;
 
+    private lastSingleSyncLeadId: string | null = null;
+    private lastSingleSyncAt = 0;
+
 
     // Настройки
     private highlightedStatuses: string[] = [];
@@ -203,7 +206,11 @@ class ContentApp {
     private async refresh(): Promise<void> {
         const textarea = document.querySelector('textarea#person_n') as HTMLTextAreaElement | null;
         if (textarea) {
-            this.aiPanel.setLeadId(extractLeadIdFromElement(textarea));
+            const detailLeadId = extractLeadIdFromElement(textarea);
+            this.aiPanel.setLeadId(detailLeadId);
+            if (detailLeadId) {
+                void this.syncSingleDealOnOpen(detailLeadId);
+            }
         } else {
             this.aiPanel.destroy();
         }
@@ -539,6 +546,30 @@ class ContentApp {
             } finally {
                 await chrome.storage.local.remove('amoSyncLockUntil');
             }
+        }
+    }
+
+    private async syncSingleDealOnOpen(leadId: string): Promise<void> {
+        // Не дёргаем API повторно для той же сделки чаще раза в 15 секунд
+        if (this.lastSingleSyncLeadId === leadId && Date.now() - this.lastSingleSyncAt < 15_000) {
+            return;
+        }
+        this.lastSingleSyncLeadId = leadId;
+        this.lastSingleSyncAt = Date.now();
+
+        try {
+            // Обновляем только сделки, которые уже есть в вашей базе (чужие Wild не трогаем)
+            const existing = await this.storage.getClientByLeadId(leadId);
+            if (!existing) return;
+
+            const freshDeal = await this.amoApi.fetchSingleDeal(leadId);
+            if (!freshDeal) return;
+
+            // saveNewClients обновит название, воронку, компанию и ИНН только если они изменились,
+            // сохранив ваш статус и результаты ИИ-анализа
+            await this.storage.saveNewClients([freshDeal], false);
+        } catch (e) {
+            this.diag.warn('Single deal sync on open failed', { leadId, error: e });
         }
     }
 
