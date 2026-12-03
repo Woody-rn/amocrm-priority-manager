@@ -52,14 +52,26 @@ class PopupApp {
     }
 
     private async renderDateGrouping(): Promise<void> {
-        const result = await chrome.storage.local.get(STORAGE_KEYS.groupTasksByDate);
+        const result = await chrome.storage.local.get([
+            STORAGE_KEYS.groupTasksByDate,
+            STORAGE_KEYS.showKodeksInTodo
+        ]);
         const groupTasksByDate = result[STORAGE_KEYS.groupTasksByDate] === true;
+        const showKodeksInTodo = result[STORAGE_KEYS.showKodeksInTodo] !== false;
 
         const toggle = document.getElementById('groupTasksByDateToggle') as HTMLInputElement;
         if (toggle) {
             toggle.checked = groupTasksByDate;
             toggle.addEventListener('change', async () => {
                 await chrome.storage.local.set({ [STORAGE_KEYS.groupTasksByDate]: toggle.checked });
+            });
+        }
+
+        const kodeksToggle = document.getElementById('showKodeksInTodoToggle') as HTMLInputElement;
+        if (kodeksToggle) {
+            kodeksToggle.checked = showKodeksInTodo;
+            kodeksToggle.addEventListener('change', async () => {
+                await chrome.storage.local.set({ [STORAGE_KEYS.showKodeksInTodo]: kodeksToggle.checked });
             });
         }
     }

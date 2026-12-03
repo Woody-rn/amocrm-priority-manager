@@ -4,6 +4,7 @@ import { SettingsService } from '../../shared/settings';
 import { KodeksStorageService } from '../../shared/kodeks-storage.service';
 import { KODEKS_CONFIG } from '../../shared/constants';
 import { getIcon } from '../../shared/icons';
+import { exportToExcel } from '../../shared/utils/excel-export';
 
 type MonitoringFilter = 'all' | 'free' | 'due' | 'assigned_other' | 'assigned_us';
 
@@ -82,6 +83,9 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                         <input type="checkbox" id="kodeksAutoSyncCheckbox" ${settings.kodeksAutoSyncEnabled ? 'checked' : ''}>
                         <span>Автопроверка 1 раз в день</span>
                     </label>
+                    <button type="button" id="kodeksExportExcelBtn" class="btn">
+                        ${getIcon('download', 14)} Экспорт в Excel
+                    </button>
                     <a href="${KODEKS_CONFIG.baseUrl}/monitoring" target="_blank" rel="noopener noreferrer" class="btn">
                         ${getIcon('externalLink', 14)} Открыть портал Кодекс
                     </a>
@@ -130,9 +134,9 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
     const tbody = container.querySelector('#kodeksTableBody') as HTMLElement;
     const baseUrl = (settings.baseUrl || '').replace(/\/+$/, '');
 
-    const renderRows = () => {
+    const getFilteredRows = () => {
         const q = searchQuery.toLowerCase().trim();
-        const filtered = rows.filter((r) => {
+        return rows.filter((r) => {
             if (currentFilter === 'free' && r.record?.state !== 'free') return false;
             if (currentFilter === 'assigned_other' && r.record?.state !== 'assigned_other') return false;
             if (currentFilter === 'assigned_us' && r.record?.state !== 'assigned_us') return false;
@@ -147,6 +151,10 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
             }
             return true;
         });
+    };
+
+    const renderRows = () => {
+        const filtered = getFilteredRows();
 
         if (filtered.length === 0) {
             tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 24px;">Нет компаний по выбранному фильтру</td></tr>`;
@@ -233,6 +241,50 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
 
     renderRows();
 
+    container.querySelector('#kodeksExportExcelBtn')?.addEventListener('click', () => {
+        const list = getFilteredRows();
+        if (list.length === 0) {
+            alert('Нет данных для экспорта.');
+            return;
+        }
+
+        const stateLabels: Record<string, string> = {
+            free: 'Свободна',
+            assigned_other: 'Занята конкурентом',
+            assigned_us: 'Закреплена за нами',
+            not_found: 'Не найдена'
+        };
+
+        exportToExcel(
+            list,
+            [
+                { header: 'Компания', value: (r) => r.companyName },
+                { header: 'ИНН', value: (r) => r.inn, width: 16 },
+                {
+                    header: 'Статус ТЭ (Кодекс)',
+                    value: (r) => (r.record ? stateLabels[r.record.state] || r.record.rawText : 'Не проверялось')
+                },
+                { header: 'Дилер', value: (r) => r.record?.partnerName || '' },
+                { header: 'Действует до', value: (r) => r.record?.till || '', width: 15 },
+                {
+                    header: 'Сделки в amoCRM',
+                    value: (r) => r.deals.map((d) => d.name).join('; ')
+                },
+                {
+                    header: 'Дата проверки',
+                    value: (r) => (r.record ? new Date(r.record.checkedAt).toLocaleString('ru-RU') : ''),
+                    width: 20
+                },
+                {
+                    header: 'Ссылка на Кодекс',
+                    value: (r) => `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(r.inn)}`
+                }
+            ],
+            'Мониторинг Кодекс',
+            'kodeks-monitoring'
+        );
+    });
+
     container.querySelectorAll('[data-kfilter]').forEach((btn) => {
         btn.addEventListener('click', () => {
             currentFilter = ((btn as HTMLElement).dataset.kfilter as MonitoringFilter) || 'all';
@@ -307,8 +359,9 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
 
 function escapeHtml(str: string): string {
     return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
 }
+

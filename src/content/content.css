@@ -589,3 +589,31 @@ body.theme-dark .priority-deal-count {
     transform: scale(1.15) !important;
     filter: brightness(0.95) !important;
 }
+
+.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading),
+.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading) > div,
+.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading) .block-selectable {
+    position: relative !important;
+    overflow: visible !important;
+}
+
+.priority-kodeks-shield--leading {
+    position: absolute !important;
+    left: -20px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    z-index: 10 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+    transition: opacity 0.15s ease, transform 0.15s ease !important;
+}
+
+.priority-kodeks-shield--leading:hover {
+    transform: translateY(-50%) scale(1.18) !important;
+}
+
+.js-list-row:hover .priority-kodeks-shield--leading:not(:hover) {
+    opacity: 0.3 !important;
+}

@@ -5,6 +5,8 @@ import { StorageService } from '../../shared/storage';
 import { SettingsService } from '../../shared/settings';
 import { StatusConfigService, mergeStatusConfig } from '../../shared/status-config.service';
 import { getIcon, getStatusBadge, getStatusIconBox } from '../../shared/icons';
+import { exportToExcel } from '../../shared/utils/excel-export';
+
 
 const storage = new StorageService();
 const settingsService = new SettingsService();
@@ -246,7 +248,7 @@ export function renderTable(
     exportBtn.style.display = 'inline-flex';
     exportBtn.style.alignItems = 'center';
     exportBtn.style.gap = '6px';
-    exportBtn.innerHTML = `${getIcon('download', 14)} Экспорт в CSV`;
+    exportBtn.innerHTML = `${getIcon('download', 14)} Экспорт в Excel`;
 
     // Обработчик клика по кнопке колонок
     columnsBtn.addEventListener('click', (e) => {
@@ -426,7 +428,7 @@ export function renderTable(
         table.appendChild(tbody);
     };
 
-    // ==== ЛОГИКА ЭКСПОРТА В CSV ====
+    // ==== ЛОГИКА ЭКСПОРТА В EXCEL ====
     exportBtn.addEventListener('click', () => {
         if (filteredClients.length === 0) {
             alert('Нет данных для экспорта (таблица пуста).');
@@ -434,59 +436,54 @@ export function renderTable(
         }
 
         const visibleCols = activeColumns.filter((c) => c.visible);
-        const headers = visibleCols.map((c) => `"${c.label}"`).join(';');
-        const rows: string[] = [];
 
-        filteredClients.forEach((client) => {
-            const rowData: string[] = [];
-
-            visibleCols.forEach((col) => {
-                let val = '';
-
-                if (col.key === 'leadUrl' && client.leadUrl) {
-                    const cleanBase = baseUrl.replace(/\/+$/, '');
-                    const cleanPath = client.leadUrl.replace(/^\/+/, '');
-                    val = client.leadUrl.startsWith('http') ? client.leadUrl : `${cleanBase}/${cleanPath}`;
-                } else if (col.key === 'companyUrl' && client.companyUrl) {
-                    const cleanBase = baseUrl.replace(/\/+$/, '');
-                    const cleanPath = client.companyUrl.replace(/^\/+/, '');
-                    val = client.companyUrl.startsWith('http') ? client.companyUrl : `${cleanBase}/${cleanPath}`;
-                } else if (col.key === 'status') {
-                    const cfg = currentStatusConfig[client.status];
-                    val = cfg ? `${cfg.emoji} ${cfg.label}` : client.status;
-                } else if (col.key === 'aiRecommendedStatus') {
-                    if (client.aiRecommendedStatus) {
+        exportToExcel(
+            filteredClients,
+            visibleCols.map((col) => ({
+                header: col.label,
+                width: col.key === 'originalCompanyINN' || col.key === 'leadId' ? 16 : undefined,
+                value: (client) => {
+                    if (col.key === 'leadUrl' && client.leadUrl) {
+                        const cleanBase = baseUrl.replace(/\/+$/, '');
+                        const cleanPath = client.leadUrl.replace(/^\/+/, '');
+                        return client.leadUrl.startsWith('http') ? client.leadUrl : `${cleanBase}/${cleanPath}`;
+                    }
+                    if (col.key === 'companyUrl' && client.companyUrl) {
+                        const cleanBase = baseUrl.replace(/\/+$/, '');
+                        const cleanPath = client.companyUrl.replace(/^\/+/, '');
+                        return client.companyUrl.startsWith('http') ? client.companyUrl : `${cleanBase}/${cleanPath}`;
+                    }
+                    if (col.key === 'status') {
+                        const cfg = currentStatusConfig[client.status];
+                        return cfg ? cfg.label : client.status;
+                    }
+                    if (col.key === 'aiRecommendedStatus') {
+                        if (!client.aiRecommendedStatus) return '';
                         const cfg = currentStatusConfig[client.aiRecommendedStatus];
-                        val = cfg ? `${cfg.emoji} ${cfg.label}` : client.aiRecommendedStatus;
+                        return cfg ? cfg.label : client.aiRecommendedStatus;
                     }
-                } else if (col.formatter) {
-                    const res = col.formatter(client);
-                    if (typeof res === 'string') {
-                        val = res.replace(/<[^>]*>/g, '').trim();
-                    } else if (res instanceof HTMLElement) {
-                        val = res.textContent || '';
+                    if (col.key === 'name') {
+                        return client.isInactive ? `${client.name} [неактивна]` : client.name;
                     }
-                } else {
+                    if (col.key === 'aiScore') {
+                        return client.aiScore ?? '';
+                    }
+                    if (col.formatter) {
+                        const res = col.formatter(client);
+                        if (typeof res === 'string') {
+                            return res.replace(/<[^>]*>/g, '').trim();
+                        }
+                        if (res instanceof HTMLElement) {
+                            return res.textContent || '';
+                        }
+                    }
                     const v = client[col.key as keyof Client];
-                    val = v == null ? '' : String(v);
+                    return v == null ? '' : String(v);
                 }
-
-                val = val.replace(/\n/g, ' ').replace(/"/g, '""');
-                rowData.push(`"${val}"`);
-            });
-
-            rows.push(rowData.join(';'));
-        });
-
-        const csvContent = '\uFEFF' + [headers, ...rows].join('\r\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `amo-analytics-${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 100);
+            })),
+            'Аналитика сделок',
+            'amo-analytics'
+        );
     });
 
     if (globalStorageListener) {

@@ -39,8 +39,10 @@ export const STORAGE_KEYS = {
     lastApiSyncAt: 'lastApiSyncAt',
     aiPanelWidth: 'aiPanelWidth',
     kodeksRegistry: 'kodeksRegistry',
-    lastKodeksSyncAt: 'lastKodeksSyncAt'
+    lastKodeksSyncAt: 'lastKodeksSyncAt',
+    showKodeksInTodo: 'showKodeksInTodo'
 } as const;
+
 
 // ====SIDEBAR HANDLE (ручка "Панель")========================
 

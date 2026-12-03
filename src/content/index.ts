@@ -102,12 +102,14 @@ class ContentApp {
         const res = await chrome.storage.local.get([
             STORAGE_KEYS.highlightedStatuses,
             STORAGE_KEYS.quickFilterStatuses,
-            STORAGE_KEYS.groupTasksByDate
+            STORAGE_KEYS.groupTasksByDate,
+            STORAGE_KEYS.showKodeksInTodo
         ]);
 
         this.highlightedStatuses = (res[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];
         this.quickFilterStatuses = (res[STORAGE_KEYS.quickFilterStatuses] as string[]) || [...this.highlightedStatuses];
         this.groupTasksByDate = res[STORAGE_KEYS.groupTasksByDate] === true;
+        this.highlighter.setShowKodeksInTodo(res[STORAGE_KEYS.showKodeksInTodo] !== false);
     }
 
     private setupStorageListener(): void {
@@ -116,6 +118,11 @@ class ContentApp {
 
             if (changes[STORAGE_KEYS.kodeksRegistry]) {
                 this.highlighter.setKodeksRegistry(changes[STORAGE_KEYS.kodeksRegistry].newValue || {});
+                this.render();
+            }
+
+            if (changes[STORAGE_KEYS.showKodeksInTodo]) {
+                this.highlighter.setShowKodeksInTodo(changes[STORAGE_KEYS.showKodeksInTodo].newValue !== false);
                 this.render();
             }
 
@@ -230,6 +237,7 @@ class ContentApp {
 
             if (!pageType) return;
 
+            this.highlighter.setPageType(pageType);
             this.extractor = ExtractorFactory.create(pageType);
 
             const allClients = await this.storage.getAllClients();
@@ -565,7 +573,7 @@ class ContentApp {
             const freshDeal = await this.amoApi.fetchSingleDeal(leadId);
             if (!freshDeal) return;
 
-            // saveNewClients обновит название, воронку, компанию и ИНН только если они изменились,
+            // saveNewClients refreshобновит название, воронку, компанию и ИНН только если они изменились,
             // сохранив ваш статус и результаты ИИ-анализа
             await this.storage.saveNewClients([freshDeal], false);
         } catch (e) {
