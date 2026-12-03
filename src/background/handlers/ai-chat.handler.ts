@@ -28,15 +28,15 @@ async function getGigaChatAccessToken(rawAuthKey: string): Promise<string> {
         return gigaChatTokenCache.accessToken;
     }
 
-    const res = await fetch('https://sberbank.ru', {
-        method: 'POST',
+    const res = await fetch("https://ngw.devices.sberbank.ru:9443/api/v2/oauth", {
+        method: "POST",
         headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Accept': 'application/json',
-            'RqUID': crypto.randomUUID(),
-            'Authorization': `Basic ${cleanKey}`
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+            "RqUID": crypto.randomUUID(),
+            "Authorization": `Basic ${cleanKey}`
         },
-        body: 'scope=GIGACHAT_API_PERS'
+        body: "scope=GIGACHAT_API_PERS"
     });
 
     if (!res.ok) {

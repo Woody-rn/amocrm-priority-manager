@@ -1,7 +1,7 @@
 import { STORAGE_KEYS } from './constants';
 
 export type Theme = 'light' | 'dark' | 'system';
-export type AiProviderType = 'gigachat' | 'mistral' | 'openrouter' | 'custom' | 'mock';
+export type AiProviderType = 'gigachat' | 'mock';
 
 export const DEFAULT_AI_SYSTEM_PROMPT = `Ты — опытный руководитель отдела продаж B2B (САПР, инженерное и нормативное ПО: nanoCAD, NormaCS).
 Твоя задача — проанализировать карточку сделки из amoCRM, историю звонков, примечания менеджера, задачи и данные о компании, чтобы определить реальный приоритет работы и рекомендовать точный статус.
@@ -35,12 +35,12 @@ const DEFAULT_SETTINGS: AppSettings = {
     diagnosticsEnabled: false,
     highlightOpacity: 0.15,
     syncIntervalHours: 12,
-    aiProvider: 'openrouter',
-    aiBaseUrl: 'https://openrouter.ai',
+    aiProvider: 'gigachat',
+    aiBaseUrl: 'https://api.giga.chat/v1',
     aiApiKey: '',
-    aiModel: 'openrouter/free',
+    aiModel: 'GigaChat-3-Ultra',
     aiSystemPrompt: DEFAULT_AI_SYSTEM_PROMPT,
-    kodeksAutoSyncEnabled: true,
+    kodeksAutoSyncEnabled: true
 };
 
 export class SettingsService {

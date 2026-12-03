@@ -64,10 +64,12 @@ export class KodeksStorageService {
         const eligibleInns = new Set<string>();
 
         for (const client of clients) {
+            if (client.isInactive) continue;
             const inn = client.originalCompanyINN?.trim();
             if (!inn || !/^\d{10,12}$/.test(inn)) continue;
             eligibleInns.add(inn);
         }
+
 
         const result: string[] = [];
         for (const inn of eligibleInns) {
@@ -92,5 +94,28 @@ export class KodeksStorageService {
         }
 
         return result;
+    }
+
+    async cleanupStaleInns(clients: Client[]): Promise<number> {
+        const activeInns = new Set(
+            clients
+                .filter((c) => !c.isInactive && c.originalCompanyINN)
+                .map((c) => c.originalCompanyINN!.trim())
+        );
+
+        const registry = await this.getRegistry();
+        let removedCount = 0;
+
+        for (const inn of Object.keys(registry)) {
+            if (!activeInns.has(inn)) {
+                delete registry[inn];
+                removedCount++;
+            }
+        }
+
+        if (removedCount > 0) {
+            await this.storage.set({ [STORAGE_KEYS.kodeksRegistry]: registry });
+        }
+        return removedCount;
     }
 }

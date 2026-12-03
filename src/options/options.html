@@ -136,23 +136,20 @@
                                     <label for="aiProviderSelect">Провайдер ИИ</label>
                                     <select id="aiProviderSelect">
                                         <option value="gigachat">GigaChat (Сбер)</option>
-                                        <option value="mistral">Mistral AI</option>
-                                        <option value="openrouter">OpenRouter</option>
-                                        <option value="custom">Свой сервер / Ollama / DeepSeek</option>
                                         <option value="mock">Тестовый режим (Mock)</option>
                                     </select>
                                 </div>
                                 <div class="options-field" style="margin-bottom: 0;">
-                                    <label for="aiApiKeyInput">API-ключ (Bearer Token)</label>
-                                    <input type="text" id="aiApiKeyInput" placeholder="Вставьте ваш API-ключ...">
+                                    <label for="aiApiKeyInput">Authorization key (GigaChat)</label>
+                                    <input type="text" id="aiApiKeyInput" placeholder="Вставьте ключ авторизации...">
                                 </div>
                                 <div class="options-field" style="margin-bottom: 0;">
-                                    <label for="aiBaseUrlInput">Base URL (OpenAI-совместимый)</label>
-                                    <input type="text" id="aiBaseUrlInput" placeholder="https://mistral.ai">
+                                    <label for="aiBaseUrlInput">Base URL</label>
+                                    <input type="text" id="aiBaseUrlInput" placeholder="https://giga.chat">
                                 </div>
                                 <div class="options-field" style="margin-bottom: 0;">
                                     <label for="aiModelInput">Модель</label>
-                                    <input type="text" id="aiModelInput" placeholder="mistral-small-latest">
+                                    <input type="text" id="aiModelInput" placeholder="GigaChat-2">
                                 </div>
                             </div>
                             <div class="options-field" style="margin-top: 16px; margin-bottom: 0;">
@@ -261,6 +258,21 @@
                                 <button id="clearDiagLogBtn" class="btn btn-danger">Очистить лог</button>
                                 <button type="button" class="btn" data-tab-trigger="integration">Схема интеграции с
                                     amoCRM
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="options-card">
+                            <h3>Обслуживание базы данных</h3>
+                            <p id="dbStatsSummary" style="font-size: 13px; color: var(--text-muted, #666); margin-top: 0;">
+                                Загрузка статистики хранилища...
+                            </p>
+                            <div class="options-actions">
+                                <button id="deleteInactiveBtn" type="button" class="btn">
+                                    <span data-icon="trash" data-icon-size="14"></span> Удалить неактивные сделки
+                                </button>
+                                <button id="cleanupKodeksBtn" type="button" class="btn">
+                                    <span data-icon="reset" data-icon-size="14"></span> Очистить лишние ИНН Кодекса
                                 </button>
                             </div>
                         </div>

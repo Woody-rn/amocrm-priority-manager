@@ -68,7 +68,8 @@ class PopupApp {
         const container = document.getElementById('popupStats');
         if (!container) return;
 
-        const clients = await this.storage.getAllClients();
+        const allClients = await this.storage.getAllClients();
+        const clients = allClients.filter((c) => !c.isInactive);
         container.innerHTML = '';
 
         const groups: { statuses: ClientStatus[]; isCold?: boolean }[] = [

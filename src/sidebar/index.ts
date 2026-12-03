@@ -92,7 +92,8 @@ class SidebarApp {
     }
 
     private async refresh(): Promise<void> {
-        this.allClients = await this.storage.getAllClients();
+        const all = await this.storage.getAllClients();
+        this.allClients = all.filter((c) => !c.isInactive);
         this.diag.log('Sidebar refresh', { clientsCount: this.allClients.length });
         this.render();
     }

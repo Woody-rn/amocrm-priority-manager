@@ -20,8 +20,6 @@
   "host_permissions": [
     "https://*.amocrm.ru/*",
     "http://*.amocrm.ru/*",
-    "https://*.mistral.ai/*",
-    "https://*.yandex.net/*",
     "https://*.sberbank.ru/*",
     "https://*.giga.chat/*",
     "https://*.kodeks.ru/*"

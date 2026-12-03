@@ -275,9 +275,9 @@ export class Highlighter {
     this.applyBadgeColors(badge, status);
 
     element.appendChild(badge);
-    this.appendAiBadge(element, status, client);
     this.appendInlineKodeksShield(element, client);
   }
+
   private appendInlineKodeksShield(container: HTMLElement, client: Client | null): void {
     const inn = client?.originalCompanyINN?.trim();
     if (!inn) return;

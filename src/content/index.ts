@@ -225,8 +225,10 @@ class ContentApp {
 
             this.extractor = ExtractorFactory.create(pageType);
 
-            const clients = await this.storage.getAllClients();
-            const indexes = buildClientIndexes(clients);
+            const allClients = await this.storage.getAllClients();
+            const activeClients = allClients.filter((c) => !c.isInactive);
+            const indexes = buildClientIndexes(activeClients);
+
             this.resolver = new StatusResolver(indexes, pageType);
 
             this.render();
@@ -533,7 +535,7 @@ class ContentApp {
         if (isInitialLoad || isExpired) {
             await chrome.storage.local.set({ amoSyncLockUntil: Date.now() + 60_000 });
             try {
-                await this.syncDealsViaApi(isInitialLoad);
+                await this.syncDealsViaApi(false);
             } finally {
                 await chrome.storage.local.remove('amoSyncLockUntil');
             }
@@ -549,11 +551,12 @@ class ContentApp {
                 this.syncToast.showProgress('Загрузка базы сделок из amoCRM...');
             }
 
-            const deals = await this.amoApi.fetchAllActiveDeals((msg) => {
+            const existingClients = await this.storage.getAllClients();
+            const deals = await this.amoApi.fetchAllActiveDeals(existingClients, (msg) => {
                 if (showUi) this.syncToast.showProgress(msg);
             });
 
-            await this.storage.saveNewClients(deals);
+            await this.storage.saveNewClients(deals, true);
             await chrome.storage.local.set({ [STORAGE_KEYS.lastApiSyncAt]: Date.now() });
             await this.refresh();
 

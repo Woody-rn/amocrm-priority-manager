@@ -12,30 +12,9 @@ export const AI_PRESETS: Record<AiProviderType, AiPresetConfig> = {
     gigachat: {
         id: 'gigachat',
         label: 'GigaChat (Сбер)',
-        baseUrl: 'https://giga.chat',
-        defaultModel: 'GigaChat-2',
+        baseUrl: 'https://api.giga.chat/v1',
+        defaultModel: 'GigaChat-3-Ultra',
         requiresKey: true
-    },
-    mistral: {
-        id: 'mistral',
-        label: 'Mistral AI',
-        baseUrl: 'https://mistral.ai',
-        defaultModel: 'mistral-small-latest',
-        requiresKey: true
-    },
-    openrouter: {
-        id: 'openrouter',
-        label: 'OpenRouter',
-        baseUrl: 'https://openrouter.ai',
-        defaultModel: 'openrouter/free',
-        requiresKey: true
-    },
-    custom: {
-        id: 'custom',
-        label: 'Свой сервер / Ollama / DeepSeek',
-        baseUrl: 'http://localhost:11434/v1',
-        defaultModel: 'qwen2.5:14b',
-        requiresKey: false
     },
     mock: {
         id: 'mock',

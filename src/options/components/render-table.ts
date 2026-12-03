@@ -98,6 +98,7 @@ export function renderTable(
 
     let baseUrl = '';
     let selectedStatus = '';
+    let showInactive = false;
 
     // 1. Панель управления (Поиск, Статус, Кнопка колонок, Экспорт)
     const controls = document.createElement('div');
@@ -273,6 +274,23 @@ export function renderTable(
 
     controls.appendChild(searchInput);
     controls.appendChild(statusFilterWrapper);
+    const inactiveLabel = document.createElement('label');
+    inactiveLabel.className = 'checkbox-label';
+    inactiveLabel.style.fontSize = '13px';
+    inactiveLabel.style.whiteSpace = 'nowrap';
+
+    const inactiveCheckbox = document.createElement('input');
+    inactiveCheckbox.type = 'checkbox';
+    inactiveCheckbox.checked = false;
+    inactiveCheckbox.addEventListener('change', () => {
+        showInactive = inactiveCheckbox.checked;
+        updateTable();
+    });
+
+    inactiveLabel.appendChild(inactiveCheckbox);
+    inactiveLabel.appendChild(document.createTextNode('Показывать неактивные'));
+    controls.appendChild(inactiveLabel);
+
     controls.appendChild(columnsBtn);
     controls.appendChild(exportBtn);
     controls.appendChild(columnsDropdown);
@@ -296,6 +314,7 @@ export function renderTable(
         const query = searchInput.value.toLowerCase().trim();
 
         filteredClients = allClients.filter((c) => {
+            if (!showInactive && c.isInactive) return false;
             if (selectedStatus && c.status !== selectedStatus) return false;
             if (query) {
                 const fields = [
@@ -384,6 +403,11 @@ export function renderTable(
                     a.title = 'Открыть компанию';
                     a.className = 'table-link-icon';
                     td.appendChild(a);
+                } else if (col.key === 'name') {
+                    td.textContent = client.isInactive ? `${client.name} [неактивна]` : client.name;
+                    if (client.isInactive) {
+                        td.style.opacity = '0.65';
+                    }
                 } else if (col.formatter) {
                     const result = col.formatter(client);
                     if (result instanceof HTMLElement) {

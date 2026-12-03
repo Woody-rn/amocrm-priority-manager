@@ -73,9 +73,11 @@ export class StorageService {
         await this.storage.set({ [STORAGE_KEYS.clients]: clients });
     }
 
-    async saveNewClients(newClients: Client[]): Promise<number> {
+    async saveNewClients(newClients: Client[], markMissingAsInactive = false): Promise<number> {
         const existingClients = await this.getAllClients();
-        const clientsByLeadId = new Map(existingClients.filter((c) => c.leadId).map((c) => [c.leadId as string, c]));
+        const clientsByLeadId = new Map(
+            existingClients.filter((c) => c.leadId).map((c) => [c.leadId as string, c])
+        );
         const seenInBatch = new Set<string>();
         let addedCount = 0;
         let updatedCount = 0;
@@ -88,7 +90,9 @@ export class StorageService {
             const existing = clientsByLeadId.get(incoming.leadId);
 
             if (existing) {
+                const wasInactive = existing.isInactive === true;
                 const hasChanges =
+                    wasInactive ||
                     (incoming.name && incoming.name !== existing.name) ||
                     (incoming.parserCompanyName && incoming.parserCompanyName !== existing.parserCompanyName) ||
                     (incoming.originalCompanyName && incoming.originalCompanyName !== existing.originalCompanyName) ||
@@ -103,13 +107,25 @@ export class StorageService {
                     existing.originalCompanyINN = incoming.originalCompanyINN || existing.originalCompanyINN;
                     existing.companyUrl = incoming.companyUrl || existing.companyUrl;
                     existing.directionAndFunnel = incoming.directionAndFunnel || existing.directionAndFunnel;
+                    existing.isInactive = false;
                     existing.updatedAt = new Date().toISOString();
                     updatedCount++;
                 }
             } else {
-                existingClients.push(incoming);
+                existingClients.push({ ...incoming, isInactive: false });
                 clientsByLeadId.set(incoming.leadId, incoming);
                 addedCount++;
+            }
+        }
+
+        if (markMissingAsInactive && seenInBatch.size > 0) {
+            const nowIso = new Date().toISOString();
+            for (const client of existingClients) {
+                if (client.leadId && !seenInBatch.has(client.leadId) && !client.isInactive) {
+                    client.isInactive = true;
+                    client.updatedAt = nowIso;
+                    updatedCount++;
+                }
             }
         }
 
@@ -200,6 +216,24 @@ export class StorageService {
         if (filtered.length === clients.length) return false;
         await this.saveAllClients(filtered);
         return true;
+    }
+
+    async deleteInactiveClients(): Promise<number> {
+        const clients = await this.getAllClients();
+        const activeOnly = clients.filter((c) => !c.isInactive);
+        const deletedCount = clients.length - activeOnly.length;
+        if (deletedCount > 0) {
+            await this.saveAllClients(activeOnly);
+        }
+        return deletedCount;
+    }
+
+    async getStorageUsageBytes(): Promise<number> {
+        return new Promise((resolve) => {
+            chrome.storage.local.getBytesInUse(null, (bytes) => {
+                resolve(bytes || 0);
+            });
+        });
     }
 
     async deleteClientByLeadId(leadId: string): Promise<boolean> {

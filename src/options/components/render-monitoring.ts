@@ -29,9 +29,10 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
         settingsService.getSettings()
     ]);
 
+    const activeClients = clients.filter((c) => !c.isInactive);
     const byInn = new Map<string, { companyName: string; deals: Client[] }>();
 
-    for (const c of clients) {
+    for (const c of activeClients) {
         const inn = c.originalCompanyINN?.trim();
         if (!inn || !/^\d{10,12}$/.test(inn)) continue;
 
@@ -90,13 +91,11 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                 </div>
             </div>
 
-            <!-- Прогресс-бар пакетной проверки -->
             <div id="kodeksProgressBox" style="display: none; padding: 10px 14px; border-radius: 8px; background: rgba(33, 150, 243, 0.08); border: 1px solid rgba(33, 150, 243, 0.25); margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 12px;">
                 <span id="kodeksProgressText" style="font-size: 13px; font-weight: 500;">Подготовка...</span>
                 <button type="button" id="kodeksStopBtn" class="btn btn-small btn-danger">Остановить</button>
             </div>
 
-            <!-- Фильтры-счётчики -->
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;" id="kodeksFilterPills">
                 <button type="button" class="btn btn-small chart-btn active" data-kfilter="all">Все с ИНН (${rows.length})</button>
                 <button type="button" class="btn btn-small chart-btn" data-kfilter="free">Свободны (${freeCount})</button>
@@ -128,7 +127,6 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
             </div>
         </div>
     `;
-
     const tbody = container.querySelector('#kodeksTableBody') as HTMLElement;
     const baseUrl = (settings.baseUrl || '').replace(/\/+$/, '');
 
@@ -197,7 +195,6 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                         })
                         : '—'
                 }</td>
-
                         <td style="white-space: nowrap;">
                             <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-small" title="Открыть в Кодексе">
                                 ${getIcon('externalLink', 12)}

@@ -25,6 +25,7 @@ import { loadTableSettings, renderTable } from './components/render-table';
 import { STORAGE_KEYS } from '../shared/constants';
 import { getIcon, injectDataIcons } from '../shared/icons';
 import { renderMonitoring } from './components/render-monitoring';
+import { KodeksStorageService } from '../shared/kodeks-storage.service';
 
 class OptionsApp {
     private storage = new StorageService();
@@ -34,6 +35,8 @@ class OptionsApp {
     private chart: Chart<'bar', number[], string> | null = null;
     private currentChartType: 'status' | 'funnel' = 'status';
     private diag = new DiagnosticsService('options');
+
+    private kodeksStorage = new KodeksStorageService();
 
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
     private draftCustomColors: CustomStatusColors = {};
@@ -57,6 +60,7 @@ class OptionsApp {
         await this.renderChart('status');
         await this.renderTableTab();
         await this.renderMonitoringTab();
+        await this.updateDbMaintenanceStats();
         this.renderFeaturesAndHistory();
         this.renderIntegrationTab();
         await this.setupCloud();
@@ -123,16 +127,16 @@ class OptionsApp {
         if (diagCheckbox) diagCheckbox.checked = settings.diagnosticsEnabled;
 
         const aiProviderSelect = document.getElementById('aiProviderSelect') as HTMLSelectElement;
-        if (aiProviderSelect) aiProviderSelect.value = settings.aiProvider || 'openrouter';
+        if (aiProviderSelect) aiProviderSelect.value = settings.aiProvider || 'gigachat';
 
         const aiApiKeyInput = document.getElementById('aiApiKeyInput') as HTMLInputElement;
         if (aiApiKeyInput) aiApiKeyInput.value = settings.aiApiKey || '';
 
         const aiBaseUrlInput = document.getElementById('aiBaseUrlInput') as HTMLInputElement;
-        if (aiBaseUrlInput) aiBaseUrlInput.value = settings.aiBaseUrl || 'https://openrouter.ai';
+        if (aiBaseUrlInput) aiBaseUrlInput.value = settings.aiBaseUrl || 'https://api.giga.chat/v1';
 
         const aiModelInput = document.getElementById('aiModelInput') as HTMLInputElement;
-        if (aiModelInput) aiModelInput.value = settings.aiModel || 'openrouter/free';
+        if (aiModelInput) aiModelInput.value = settings.aiModel || 'GigaChat-3-Ultra';
 
         const aiPromptInput = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement;
         if (aiPromptInput) aiPromptInput.value = settings.aiSystemPrompt || DEFAULT_AI_SYSTEM_PROMPT;
@@ -249,7 +253,9 @@ class OptionsApp {
         const allowedStatuses =
             (profileRes[STORAGE_KEYS.highlightedStatuses] as string[]) || [...STATUS_ORDER, 'wild', 'unknown'];
 
-        const clients = await this.storage.getAllClients();
+        const allClients = await this.storage.getAllClients();
+        const clients = allClients.filter((c) => !c.isInactive);
+
         const isDark = document.body.classList.contains('theme-dark');
         const tickColor = isDark ? '#d4d4d8' : '#555555';
         const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
@@ -715,6 +721,35 @@ class OptionsApp {
             }
         });
 
+        document.getElementById('deleteInactiveBtn')?.addEventListener('click', async () => {
+            const clients = await this.storage.getAllClients();
+            const inactiveCount = clients.filter((c) => c.isInactive).length;
+            if (inactiveCount === 0) {
+                alert('Неактивных сделок в базе нет.');
+                return;
+            }
+            if (!confirm(`Удалить ${inactiveCount} неактивных сделок из базы?\n\nЭто действие нельзя отменить.`)) {
+                return;
+            }
+            const deleted = await this.storage.deleteInactiveClients();
+            await this.renderChart();
+            await this.renderTableTab();
+            await this.updateDbMaintenanceStats();
+            alert(`Удалено неактивных сделок: ${deleted}`);
+        });
+
+        document.getElementById('cleanupKodeksBtn')?.addEventListener('click', async () => {
+            const clients = await this.storage.getAllClients();
+            const removed = await this.kodeksStorage.cleanupStaleInns(clients);
+            if (removed === 0) {
+                alert('Все сохранённые ИНН в Кодексе относятся к актуальным активным сделкам.');
+                return;
+            }
+            await this.renderMonitoringTab();
+            await this.updateDbMaintenanceStats();
+            alert(`Очищено устаревших записей Кодекса: ${removed}`);
+        });
+
     }
 
     private async renderTableTab(): Promise<void> {
@@ -788,6 +823,28 @@ class OptionsApp {
 
         el.style.height = 'auto';
         el.style.height = `${Math.max(260, el.scrollHeight + 4)}px`;
+    }
+
+    private async updateDbMaintenanceStats(): Promise<void> {
+        const summaryEl = document.getElementById('dbStatsSummary');
+        if (!summaryEl) return;
+
+        const [clients, registry, bytes] = await Promise.all([
+            this.storage.getAllClients(),
+            this.kodeksStorage.getRegistry(),
+            this.storage.getStorageUsageBytes()
+        ]);
+
+        const inactiveCount = clients.filter((c) => c.isInactive).length;
+        const activeCount = clients.length - inactiveCount;
+        const kodeksCount = Object.keys(registry).length;
+        const usedKb = (bytes / 1024).toFixed(1);
+
+        summaryEl.innerHTML = `
+         Всего сделок в базе: <strong>${clients.length}</strong> (активных: <strong>${activeCount}</strong>, неактивных: <strong>${inactiveCount}</strong>) ·
+         Проверено ИНН в Кодексе: <strong>${kodeksCount}</strong> ·
+         Занято памяти: <strong>${usedKb} КБ</strong> из 10 240 КБ
+     `;
     }
 }
 

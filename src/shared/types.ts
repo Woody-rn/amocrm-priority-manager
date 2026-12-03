@@ -59,6 +59,9 @@ export interface Client {
     aiRecommendedStatus: ClientStatus | null;
     aiScore: number | null;
     aiLastAnalyzedAt: string | null;
+
+    // ====АРХИВ СИНХРОНИЗАЦИИ====
+    isInactive?: boolean;
 }
 
 // ====CHANGELOG==============================================
