@@ -15,6 +15,8 @@ import { applyTheme } from '../shared/utils/theme';
 import { CollapsedStateService, type CollapsedState } from './collapsed-state.service';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { injectDataIcons } from '../shared/icons';
+import { KodeksStorageService } from '../shared/kodeks-storage.service';
+
 
 // ====STORAGE FOR FILTERS====================================
 
@@ -62,6 +64,8 @@ class SidebarApp {
     private allowedStatuses: string[] = [];
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
 
+    private kodeksStorage = new KodeksStorageService();
+
     async init(): Promise<void> {
         this.diag.log('Sidebar init started');
         injectDataIcons();
@@ -96,6 +100,7 @@ class SidebarApp {
         this.allClients = all.filter((c) => !c.isInactive);
         this.diag.log('Sidebar refresh', { clientsCount: this.allClients.length });
         this.render();
+        void this.renderRadarBanner();
     }
 
     private render(): void {
@@ -204,6 +209,10 @@ class SidebarApp {
                 void this.refresh();
             }
 
+            if (changes[STORAGE_KEYS.kodeksRegistry]) {
+                void this.renderRadarBanner();
+            }
+
             if (changes[STORAGE_KEYS.settings]) {
                 void applyTheme();
                 void this.settingsService.getSettings().then(settings => {
@@ -228,6 +237,51 @@ class SidebarApp {
             }
         });
     }
+    private async renderRadarBanner(): Promise<void> {
+        const banner = document.getElementById('radarBanner');
+        if (!banner) return;
+
+        const registry = await this.kodeksStorage.getRegistry();
+        const { soonFreeCount, ourExpiringCount } = this.kodeksStorage.getRadarSummary(
+            this.allClients,
+            registry
+        );
+
+        if (soonFreeCount === 0 && ourExpiringCount === 0) {
+            banner.style.display = 'none';
+            return;
+        }
+
+        const parts: string[] = [];
+        if (soonFreeCount > 0) {
+            parts.push(
+                `<button type="button" class="sidebar-radar__link" data-radar-filter="soon_free">🔥 ${soonFreeCount} скоро освободятся</button>`
+            );
+        }
+        if (ourExpiringCount > 0) {
+            parts.push(
+                `<button type="button" class="sidebar-radar__link" data-radar-filter="our_expiring">⏳ ${ourExpiringCount} истекает бронь</button>`
+            );
+        }
+
+        banner.style.display = 'flex';
+        banner.innerHTML = `
+            <div class="sidebar-radar__links">
+                <span>📡 <strong>Радар (${KodeksStorageService.RADAR_HORIZON_DAYS} дн.):</strong></span>
+                ${parts.join('<span>·</span>')}
+            </div>
+        `;
+
+        banner.querySelectorAll<HTMLButtonElement>('[data-radar-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const filter = btn.dataset.radarFilter || 'soon_free';
+                void chrome.tabs.create({
+                    url: chrome.runtime.getURL(`options/options.html#monitoring?filter=${filter}`)
+                });
+            });
+        });
+    }
+
 }
 
 document.addEventListener('DOMContentLoaded', () => {

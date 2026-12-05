@@ -3,6 +3,68 @@ import { STORAGE_KEYS, KODEKS_CONFIG } from './constants';
 
 export class KodeksStorageService {
     private storage = chrome.storage.local;
+    static readonly RADAR_HORIZON_DAYS = 7;
+
+    /**
+     * Возвращает количество целых дней до даты till (0 = сегодня, < 0 = просрочена, null = нет даты).
+     */
+    getDaysUntilTill(till: string | null | undefined): number | null {
+        if (!till) return null;
+        const clean = till.trim();
+
+        let targetMs = NaN;
+        const ruMatch = clean.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+        if (ruMatch) {
+            const [, dd, mm, yyyy] = ruMatch;
+            targetMs = new Date(`${yyyy}-${mm}-${dd}T23:59:59`).getTime();
+        } else {
+            targetMs = new Date(clean).getTime();
+        }
+
+        if (Number.isNaN(targetMs)) return null;
+
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const diffDays = Math.floor((targetMs - startOfToday) / (24 * 60 * 60 * 1000));
+        return diffDays;
+    }
+
+    /**
+     * Сводка для Радара освобождений и продлений (в пределах RADAR_HORIZON_DAYS дней).
+     */
+    getRadarSummary(
+        clients: Client[],
+        registry: KodeksRegistryMap,
+        horizonDays: number = KodeksStorageService.RADAR_HORIZON_DAYS
+    ): { soonFreeCount: number; ourExpiringCount: number } {
+        const activeInns = new Set<string>();
+        for (const c of clients) {
+            if (c.isInactive) continue;
+            const inn = c.originalCompanyINN?.trim();
+            if (inn && /^\d{10,12}$/.test(inn)) {
+                activeInns.add(inn);
+            }
+        }
+
+        let soonFreeCount = 0;
+        let ourExpiringCount = 0;
+
+        for (const inn of activeInns) {
+            const rec = registry[inn];
+            if (!rec?.till) continue;
+
+            const days = this.getDaysUntilTill(rec.till);
+            if (days === null || days < 0 || days > horizonDays) continue;
+
+            if (rec.state === 'stop_list' || rec.state === 'assigned_other') {
+                soonFreeCount++;
+            } else if (rec.state === 'assigned_us') {
+                ourExpiringCount++;
+            }
+        }
+
+        return { soonFreeCount, ourExpiringCount };
+    }
 
     async getRegistry(): Promise<KodeksRegistryMap> {
         const res = await this.storage.get(STORAGE_KEYS.kodeksRegistry);

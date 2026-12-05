@@ -6,7 +6,15 @@ import { KODEKS_CONFIG, STORAGE_KEYS } from '../../shared/constants';
 import { getIcon } from '../../shared/icons';
 import { exportToExcel } from '../../shared/utils/excel-export';
 
-type MonitoringFilter = 'all' | 'free' | 'due' | 'stop_list' | 'assigned_other' | 'assigned_us';
+export type MonitoringFilter =
+    | 'all'
+    | 'soon_free'
+    | 'our_expiring'
+    | 'free'
+    | 'due'
+    | 'stop_list'
+    | 'assigned_other'
+    | 'assigned_us';
 
 interface CompanyMonitoringRow {
     inn: string;
@@ -14,6 +22,7 @@ interface CompanyMonitoringRow {
     deals: Client[];
     record: KodeksCheckResult | null;
     isDue: boolean;
+    daysLeft: number | null;
 }
 
 const storage = new StorageService();
@@ -24,13 +33,17 @@ let monitoringStorageListener:
     | ((changes: Record<string, chrome.storage.StorageChange>, namespace: string) => void)
     | null = null;
 
-export async function renderMonitoring(container: HTMLElement): Promise<void> {
+export async function renderMonitoring(
+    container: HTMLElement,
+    initialFilter?: MonitoringFilter
+): Promise<void> {
     const [clients, registry, settings] = await Promise.all([
         storage.getAllClients(),
         kodeksStorage.getRegistry(),
         settingsService.getSettings()
     ]);
 
+    const horizon = KodeksStorageService.RADAR_HORIZON_DAYS;
     const activeClients = clients.filter((c) => !c.isInactive);
     const byInn = new Map<string, { companyName: string; deals: Client[] }>();
 
@@ -52,23 +65,39 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
         const isDue =
             !record ||
             (record.state !== 'assigned_us' && Boolean(record.till && kodeksStorage.isTillExpired(record.till)));
+        const daysLeft = record?.till ? kodeksStorage.getDaysUntilTill(record.till) : null;
 
         return {
             inn,
             companyName: record?.companyName || info.companyName,
             deals: info.deals,
             record,
-            isDue
+            isDue,
+            daysLeft
         };
     });
 
+    const isSoonFree = (r: CompanyMonitoringRow) =>
+        (r.record?.state === 'stop_list' || r.record?.state === 'assigned_other') &&
+        r.daysLeft !== null &&
+        r.daysLeft >= 0 &&
+        r.daysLeft <= horizon;
+
+    const isOurExpiring = (r: CompanyMonitoringRow) =>
+        r.record?.state === 'assigned_us' &&
+        r.daysLeft !== null &&
+        r.daysLeft >= 0 &&
+        r.daysLeft <= horizon;
+
+    const soonFreeCount = rows.filter(isSoonFree).length;
+    const ourExpiringCount = rows.filter(isOurExpiring).length;
     const freeCount = rows.filter((r) => r.record?.state === 'free').length;
     const otherCount = rows.filter((r) => r.record?.state === 'assigned_other').length;
     const usCount = rows.filter((r) => r.record?.state === 'assigned_us').length;
     const dueCount = rows.filter((r) => r.isDue).length;
     const stopListCount = rows.filter((r) => r.record?.state === 'stop_list').length;
 
-    let currentFilter: MonitoringFilter = 'all';
+    let currentFilter: MonitoringFilter = initialFilter || 'all';
     let searchQuery = '';
 
     container.innerHTML = `
@@ -91,13 +120,12 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                     <a href="${KODEKS_CONFIG.baseUrl}/monitoring" target="_blank" rel="noopener noreferrer" class="btn">
                         ${getIcon('externalLink', 14)} Открыть портал Кодекс
                     </a>
-                                     <button type="button" id="kodeksRecheckFilteredBtn" class="btn" title="Принудительно перепроверить компании, выбранные текущим фильтром">
-                     ${getIcon('reset', 14)} Перепроверить фильтр
-                 </button>
-                 <button type="button" id="kodeksRunDueBtn" class="btn btn-primary">
-                     ${getIcon('statusRenewal', 14)} Проверить (${dueCount})
-                 </button>
-
+                    <button type="button" id="kodeksRecheckFilteredBtn" class="btn" title="Принудительно перепроверить компании, выбранные текущим фильтром">
+                        ${getIcon('reset', 14)} Перепроверить фильтр
+                    </button>
+                    <button type="button" id="kodeksRunDueBtn" class="btn btn-primary">
+                        ${getIcon('statusRenewal', 14)} Проверить (${dueCount})
+                    </button>
                 </div>
             </div>
 
@@ -107,14 +135,15 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
             </div>
 
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;" id="kodeksFilterPills">
-                <button type="button" class="btn btn-small chart-btn active" data-kfilter="all">Все с ИНН (${rows.length})</button>
-                <button type="button" class="btn btn-small chart-btn" data-kfilter="free">Свободны (${freeCount})</button>
-                <button type="button" class="btn btn-small chart-btn" data-kfilter="due">К проверке (${dueCount})</button>
-                <button type="button" class="btn btn-small chart-btn" data-kfilter="stop_list">В стоп-листе (${stopListCount})</button>
-                <button type="button" class="btn btn-small chart-btn" data-kfilter="assigned_other">Заняты конкурентами (${otherCount})</button>
-                <button type="button" class="btn btn-small chart-btn" data-kfilter="assigned_us">Наши закреплённые (${usCount})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'all' ? 'active' : ''}" data-kfilter="all">Все с ИНН (${rows.length})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'soon_free' ? 'active' : ''}" data-kfilter="soon_free" style="border-color: #f59e0b;">🔥 Скоро освободятся (${soonFreeCount})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'our_expiring' ? 'active' : ''}" data-kfilter="our_expiring" style="border-color: #3b82f6;">⏳ Истекает наша бронь (${ourExpiringCount})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'free' ? 'active' : ''}" data-kfilter="free">Свободны (${freeCount})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'due' ? 'active' : ''}" data-kfilter="due">К проверке (${dueCount})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'stop_list' ? 'active' : ''}" data-kfilter="stop_list">В стоп-листе (${stopListCount})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'assigned_other' ? 'active' : ''}" data-kfilter="assigned_other">Заняты конкурентами (${otherCount})</button>
+                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'assigned_us' ? 'active' : ''}" data-kfilter="assigned_us">Наши закреплённые (${usCount})</button>
             </div>
-
 
             <div class="table-controls">
                 <input type="text" id="kodeksSearchInput" class="table-search" placeholder="Поиск по компании, ИНН или дилеру...">
@@ -144,7 +173,9 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
 
     const getFilteredRows = () => {
         const q = searchQuery.toLowerCase().trim();
-        return rows.filter((r) => {
+        const list = rows.filter((r) => {
+            if (currentFilter === 'soon_free' && !isSoonFree(r)) return false;
+            if (currentFilter === 'our_expiring' && !isOurExpiring(r)) return false;
             if (currentFilter === 'stop_list' && r.record?.state !== 'stop_list') return false;
             if (currentFilter === 'free' && r.record?.state !== 'free') return false;
             if (currentFilter === 'assigned_other' && r.record?.state !== 'assigned_other') return false;
@@ -160,6 +191,12 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
             }
             return true;
         });
+
+        if (currentFilter === 'soon_free' || currentFilter === 'our_expiring') {
+            list.sort((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999));
+        }
+
+        return list;
     };
 
     const renderRows = () => {
@@ -196,6 +233,14 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                     }
                 }
 
+                let tillHtml = escapeHtml(r.record?.till || '—');
+                if (r.record?.till && r.daysLeft !== null && r.daysLeft >= 0 && r.daysLeft <= horizon) {
+                    const badgeLabel = r.daysLeft === 0 ? 'сегодня!' : `через ${r.daysLeft} дн.`;
+                    const badgeBg = r.daysLeft <= 2 ? '#fee2e2' : '#fef3c7';
+                    const badgeColor = r.daysLeft <= 2 ? '#991b1b' : '#92400e';
+                    tillHtml += ` <span style="display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px; font-weight: 700; background: ${badgeBg}; color: ${badgeColor};">${badgeLabel}</span>`;
+                }
+
                 return `
                     <tr>
                         <td><strong>${escapeHtml(r.companyName)}</strong></td>
@@ -203,7 +248,7 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                         <td>${dealsLinks}</td>
                         <td>${statusHtml}</td>
                         <td>${escapeHtml(r.record?.partnerName || '—')}</td>
-                        <td>${escapeHtml(r.record?.till || '—')}</td>
+                        <td>${tillHtml}</td>
                         <td style="font-size: 12px; white-space: nowrap;">${
                     r.record
                         ? new Date(r.record.checkedAt).toLocaleString('ru-RU', {
@@ -246,13 +291,12 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                     alert(`Ошибка: ${res?.error || 'Не удалось проверить ИНН'}`);
                 }
 
-                await renderMonitoring(container);
+                await renderMonitoring(container, currentFilter);
             });
         });
     };
 
     renderRows();
-
     container.querySelector('#kodeksExportExcelBtn')?.addEventListener('click', () => {
         const list = getFilteredRows();
         if (list.length === 0) {
@@ -351,7 +395,7 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                     alert('Сессия на search.kodeks.ru не активна. Войдите на портал в новой вкладке и запустите проверку снова.');
                     window.open(`${KODEKS_CONFIG.baseUrl}/monitoring`, '_blank');
                 }
-                void renderMonitoring(container);
+                void renderMonitoring(container, currentFilter);
             }
         }
     };
@@ -389,9 +433,8 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
 
 function escapeHtml(str: string): string {
     return str
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
-

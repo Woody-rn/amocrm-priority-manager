@@ -26,7 +26,7 @@ import { getIcon, getStatusIconBox, injectDataIcons } from '../shared/icons';
 import { hexToRgba } from '../shared/utils/color-math';
 
 import { STORAGE_KEYS } from '../shared/constants';
-import { renderMonitoring } from './components/render-monitoring';
+import { renderMonitoring, type MonitoringFilter } from './components/render-monitoring';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
 
 
@@ -58,11 +58,11 @@ class OptionsApp {
 
         await this.loadSettings();
         this.setupTabs();
+        await this.renderMonitoringTab();
         this.checkHash();
         this.addEventListeners();
         await this.renderChart('heatmap');
         await this.renderTableTab();
-        await this.renderMonitoringTab();
         await this.updateDbMaintenanceStats();
         this.renderFeaturesAndHistory();
         this.renderIntegrationTab();
@@ -70,10 +70,10 @@ class OptionsApp {
         this.diag.log('Options init complete');
     }
 
-    private async renderMonitoringTab(): Promise<void> {
+    private async renderMonitoringTab(initialFilter?: MonitoringFilter): Promise<void> {
         const container = document.getElementById('monitoringContainer');
         if (container) {
-            await renderMonitoring(container);
+            await renderMonitoring(container, initialFilter);
         }
     }
 
@@ -107,9 +107,18 @@ class OptionsApp {
     }
 
     private checkHash(): void {
-        const hash = window.location.hash.replace('#', '');
-        if (hash) {
-            this.switchTab(hash);
+        const rawHash = window.location.hash.replace('#', '');
+        if (!rawHash) return;
+
+        const [tabName, queryStr] = rawHash.split('?');
+        this.switchTab(tabName);
+
+        if (tabName === 'monitoring' && queryStr) {
+            const params = new URLSearchParams(queryStr);
+            const filter = params.get('filter') as MonitoringFilter | null;
+            if (filter) {
+                void this.renderMonitoringTab(filter);
+            }
         }
     }
 

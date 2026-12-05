@@ -573,3 +573,38 @@ body {
 .sidebar-sync-btn:hover {
     background: rgba(33, 150, 243, 0.16);
 }
+/* ====RADAR BANNER=========================================== */
+.sidebar-radar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(59, 130, 246, 0.12));
+    border: 1px solid rgba(245, 158, 11, 0.38);
+    font-size: 12px;
+    color: var(--text-main, #333);
+}
+
+.sidebar-radar__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.sidebar-radar__link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--primary-color, #1d4ed8);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.sidebar-radar__link:hover {
+    opacity: 0.8;
+}
