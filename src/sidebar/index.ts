@@ -267,7 +267,7 @@ class SidebarApp {
         banner.style.display = 'flex';
         banner.innerHTML = `
             <div class="sidebar-radar__links">
-                <span>📡 <strong>Радар (${KodeksStorageService.RADAR_HORIZON_DAYS} дн.):</strong></span>
+                <span>📡 <strong>Радар Кодекс (${KodeksStorageService.RADAR_HORIZON_DAYS} дн.):</strong></span>
                 ${parts.join('<span>·</span>')}
             </div>
         `;
