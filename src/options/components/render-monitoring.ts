@@ -2,7 +2,7 @@ import type { Client, KodeksCheckResult } from '../../shared/types';
 import { StorageService } from '../../shared/storage';
 import { SettingsService } from '../../shared/settings';
 import { KodeksStorageService } from '../../shared/kodeks-storage.service';
-import { KODEKS_CONFIG } from '../../shared/constants';
+import { KODEKS_CONFIG, STORAGE_KEYS } from '../../shared/constants';
 import { getIcon } from '../../shared/icons';
 import { exportToExcel } from '../../shared/utils/excel-export';
 
@@ -20,8 +20,9 @@ const storage = new StorageService();
 const settingsService = new SettingsService();
 const kodeksStorage = new KodeksStorageService();
 
-let isBatchRunning = false;
-let stopBatchRequested = false;
+let monitoringStorageListener:
+    | ((changes: Record<string, chrome.storage.StorageChange>, namespace: string) => void)
+    | null = null;
 
 export async function renderMonitoring(container: HTMLElement): Promise<void> {
     const [clients, registry, settings] = await Promise.all([
@@ -90,9 +91,13 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                     <a href="${KODEKS_CONFIG.baseUrl}/monitoring" target="_blank" rel="noopener noreferrer" class="btn">
                         ${getIcon('externalLink', 14)} Открыть портал Кодекс
                     </a>
-                    <button type="button" id="kodeksRunDueBtn" class="btn btn-primary">
-                        ${getIcon('statusRenewal', 14)} Проверить (${dueCount})
-                    </button>
+                                     <button type="button" id="kodeksRecheckFilteredBtn" class="btn" title="Принудительно перепроверить компании, выбранные текущим фильтром">
+                     ${getIcon('reset', 14)} Перепроверить фильтр
+                 </button>
+                 <button type="button" id="kodeksRunDueBtn" class="btn btn-primary">
+                     ${getIcon('statusRenewal', 14)} Проверить (${dueCount})
+                 </button>
+
                 </div>
             </div>
 
@@ -312,56 +317,73 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
     });
 
     const runBtn = container.querySelector('#kodeksRunDueBtn') as HTMLButtonElement | null;
+    const recheckFilteredBtn = container.querySelector('#kodeksRecheckFilteredBtn') as HTMLButtonElement | null;
     const progressBox = container.querySelector('#kodeksProgressBox') as HTMLElement | null;
     const progressText = container.querySelector('#kodeksProgressText') as HTMLElement | null;
     const stopBtn = container.querySelector('#kodeksStopBtn') as HTMLButtonElement | null;
 
+    const syncBatchUi = (
+        batch?: { isRunning: boolean; total: number; processed: number; currentInn: string | null } | null
+    ) => {
+        const running = Boolean(batch?.isRunning);
+        if (runBtn) runBtn.disabled = running;
+        if (recheckFilteredBtn) recheckFilteredBtn.disabled = running;
+        if (progressBox) progressBox.style.display = running ? 'flex' : 'none';
+        if (running && batch && progressText) {
+            const current = Math.min(batch.processed + 1, batch.total);
+            progressText.textContent = `⏳ В фоне проверяем ИНН ${batch.currentInn || '...'} (${current} из ${batch.total})...`;
+        }
+    };
+
+    const initialBatchRes = await chrome.storage.local.get(STORAGE_KEYS.kodeksBatchState);
+    syncBatchUi(initialBatchRes[STORAGE_KEYS.kodeksBatchState]);
+
+    if (monitoringStorageListener) {
+        chrome.storage.onChanged.removeListener(monitoringStorageListener);
+    }
+    monitoringStorageListener = (changes, namespace) => {
+        if (namespace !== 'local') return;
+        if (changes[STORAGE_KEYS.kodeksBatchState]) {
+            const nextState = changes[STORAGE_KEYS.kodeksBatchState].newValue;
+            syncBatchUi(nextState);
+            if (!nextState || !nextState.isRunning) {
+                if (nextState?.authRequired) {
+                    alert('Сессия на search.kodeks.ru не активна. Войдите на портал в новой вкладке и запустите проверку снова.');
+                    window.open(`${KODEKS_CONFIG.baseUrl}/monitoring`, '_blank');
+                }
+                void renderMonitoring(container);
+            }
+        }
+    };
+    chrome.storage.onChanged.addListener(monitoringStorageListener);
+
     stopBtn?.addEventListener('click', () => {
-        stopBatchRequested = true;
+        void chrome.runtime.sendMessage({ action: 'kodeksStopBatch' });
     });
 
     runBtn?.addEventListener('click', async () => {
-        if (isBatchRunning) return;
-
         const queue = rows.filter((r) => r.isDue).map((r) => r.inn);
         if (queue.length === 0) {
             alert('Все компании с ИНН уже проверены и актуальны!');
             return;
         }
+        await chrome.runtime.sendMessage({ action: 'kodeksStartBatch', inns: queue, silent: false });
+    });
 
-        isBatchRunning = true;
-        stopBatchRequested = false;
-        if (runBtn) runBtn.disabled = true;
-        if (progressBox) progressBox.style.display = 'flex';
-
-        try {
-            for (let i = 0; i < queue.length; i++) {
-                if (stopBatchRequested) break;
-
-                const inn = queue[i];
-                if (progressText) {
-                    progressText.textContent = `⏳ Проверяем ИНН ${inn} (${i + 1} из ${queue.length})...`;
-                }
-
-                const res = (await chrome.runtime.sendMessage({
-                    action: 'kodeksCheckInn',
-                    inn
-                })) as { success: boolean; authRequired?: boolean; error?: string };
-
-                if (res?.authRequired) {
-                    alert('Сессия на search.kodeks.ru не активна. Войдите на портал в новой вкладке и запустите проверку снова.');
-                    window.open(`${KODEKS_CONFIG.baseUrl}/monitoring`, '_blank');
-                    break;
-                }
-
-                if (i + 1 < queue.length && !stopBatchRequested) {
-                    await new Promise((r) => setTimeout(r, KODEKS_CONFIG.requestDelayMs));
-                }
-            }
-        } finally {
-            isBatchRunning = false;
-            await renderMonitoring(container);
+    recheckFilteredBtn?.addEventListener('click', async () => {
+        const filteredInns = getFilteredRows().map((r) => r.inn);
+        if (filteredInns.length === 0) {
+            alert('В текущем фильтре нет компаний для перепроверки.');
+            return;
         }
+        if (
+            !confirm(
+                `Принудительно перепроверить ${filteredInns.length} компаний из текущего списка?\n\nПроверка пойдёт в фоне — вкладку можно не держать открытой.`
+            )
+        ) {
+            return;
+        }
+        await chrome.runtime.sendMessage({ action: 'kodeksStartBatch', inns: filteredInns, silent: false });
     });
 }
 

@@ -1,5 +1,5 @@
-import type { KodeksCheckResult, KodeksAssignState } from '../../shared/types';
-import { KODEKS_CONFIG } from '../../shared/constants';
+import type { KodeksCheckResult, KodeksAssignState, KodeksBatchState } from '../../shared/types';
+import { KODEKS_CONFIG, STORAGE_KEYS } from '../../shared/constants';
 import { KodeksStorageService } from '../../shared/kodeks-storage.service';
 
 export interface KodeksCheckSingleMessage {
@@ -216,4 +216,102 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
 
     await kodeksStorage.saveResult(result);
     return { success: true, result };
+}
+
+let isBatchActive = false;
+let batchStopRequested = false;
+
+async function setBatchState(state: KodeksBatchState | null): Promise<void> {
+    if (!state) {
+        await chrome.storage.local.remove(STORAGE_KEYS.kodeksBatchState);
+    } else {
+        await chrome.storage.local.set({ [STORAGE_KEYS.kodeksBatchState]: state });
+    }
+}
+
+export async function stopKodeksBatch(): Promise<{ success: boolean }> {
+    batchStopRequested = true;
+    return { success: true };
+}
+
+export async function startKodeksBatch(
+    rawInns: string[],
+    silent = false
+): Promise<{ success: boolean; alreadyRunning?: boolean; total?: number }> {
+
+    if (isBatchActive) {
+        return { success: true, alreadyRunning: true };
+    }
+
+    const queue = Array.from(
+        new Set(rawInns.map((s) => s.trim()).filter((s) => /^\d{10,12}$/.test(s)))
+    );
+
+    if (queue.length === 0) {
+        return { success: true, total: 0 };
+    }
+
+    isBatchActive = true;
+    batchStopRequested = false;
+
+    void (async () => {
+        let processed = 0;
+        let lastError: string | null = null;
+        let authRequired = false;
+
+        try {
+            for (let i = 0; i < queue.length; i++) {
+                if (batchStopRequested) break;
+
+                const inn = queue[i];
+                if (!silent) {
+                    await setBatchState({
+                        isRunning: true,
+                        total: queue.length,
+                        processed,
+                        currentInn: inn,
+                        error: null,
+                        silent
+                    });
+                }
+
+                const res = await handleKodeksCheckInn(inn);
+                if (res.authRequired) {
+                    authRequired = true;
+                    lastError = 'Требуется вход на search.kodeks.ru';
+                    break;
+                }
+
+                processed++;
+
+                if (i + 1 < queue.length && !batchStopRequested) {
+                    await new Promise((r) => setTimeout(r, KODEKS_CONFIG.requestDelayMs));
+                }
+            }
+        } finally {
+            isBatchActive = false;
+            const wasStopped = batchStopRequested;
+            batchStopRequested = false;
+
+            if (silent && authRequired) {
+                await setBatchState(null);
+            } else {
+                await setBatchState({
+                    isRunning: false,
+                    total: queue.length,
+                    processed,
+                    currentInn: null,
+                    error: wasStopped ? 'Остановлено пользователем' : lastError,
+                    authRequired,
+                    silent
+                });
+
+                setTimeout(() => {
+                    if (!isBatchActive) void setBatchState(null);
+                }, 6000);
+            }
+        }
+    })();
+
+    return { success: true, total: queue.length };
 }

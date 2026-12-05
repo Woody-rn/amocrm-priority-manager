@@ -114,6 +114,16 @@ export interface KodeksCheckResult {
     checkedAt: string;         // ISO-дата последней проверки
 }
 
+export interface KodeksBatchState {
+    isRunning: boolean;
+    total: number;
+    processed: number;
+    currentInn: string | null;
+    error?: string | null;
+    authRequired?: boolean;
+    silent?: boolean;
+}
+
 export type KodeksRegistryMap = Record<string, KodeksCheckResult>;
 
 

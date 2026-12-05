@@ -82,6 +82,13 @@ class ContentApp {
         this.addEventListeners();
         this.setupBackgroundListener();
         this.setupStorageListener();
+        const batchRes = await chrome.storage.local.get(STORAGE_KEYS.kodeksBatchState);
+        if (batchRes[STORAGE_KEYS.kodeksBatchState]) {
+            this.syncToast.updateKodeksBatch(batchRes[STORAGE_KEYS.kodeksBatchState], () => {
+                void chrome.runtime.sendMessage({ action: 'kodeksStopBatch' });
+            });
+        }
+
         this.diag.log('INIT complete');
     }
 
@@ -125,7 +132,11 @@ class ContentApp {
                 this.highlighter.setShowKodeksInTodo(changes[STORAGE_KEYS.showKodeksInTodo].newValue !== false);
                 this.render();
             }
-
+            if (changes[STORAGE_KEYS.kodeksBatchState]) {
+                this.syncToast.updateKodeksBatch(changes[STORAGE_KEYS.kodeksBatchState].newValue, () => {
+                    void chrome.runtime.sendMessage({ action: 'kodeksStopBatch' });
+                });
+            }
             if (changes[STORAGE_KEYS.customStatusColors]) {
                 this.statusConfig = mergeStatusConfig(changes[STORAGE_KEYS.customStatusColors].newValue);
                 this.applyStatusConfig();
@@ -177,32 +188,24 @@ class ContentApp {
         const lastSync = (storageData[STORAGE_KEYS.lastKodeksSyncAt] as number) || 0;
         if (Date.now() - lastSync < KODEKS_CONFIG.autoSyncIntervalMs) return;
 
-        const innsToCheck = this.kodeksStorage.collectInnsForDailySync(
-            clients,
-            registry
-        );
+        const innsToCheck = this.kodeksStorage.collectInnsForDailySync(clients, registry);
 
         if (innsToCheck.length === 0) {
             await chrome.storage.local.set({ [STORAGE_KEYS.lastKodeksSyncAt]: Date.now() });
             return;
         }
 
-        await chrome.storage.local.set({ kodeksSyncLockUntil: Date.now() + 10 * 60 * 1000 });
+        await chrome.storage.local.set({
+            kodeksSyncLockUntil: Date.now() + 30_000,
+            [STORAGE_KEYS.lastKodeksSyncAt]: Date.now()
+        });
+
         try {
-            for (const inn of innsToCheck) {
-                const res = (await chrome.runtime.sendMessage({
-                    action: 'kodeksCheckInn',
-                    inn
-                })) as { success: boolean; authRequired?: boolean };
-
-                if (res?.authRequired) {
-                    // Если пользователь не авторизован на search.kodeks.ru — тихо прерываем до следующего раза
-                    break;
-                }
-
-                await new Promise((r) => setTimeout(r, KODEKS_CONFIG.requestDelayMs));
-            }
-            await chrome.storage.local.set({ [STORAGE_KEYS.lastKodeksSyncAt]: Date.now() });
+            await chrome.runtime.sendMessage({
+                action: 'kodeksStartBatch',
+                inns: innsToCheck,
+                silent: true
+            });
         } finally {
             await chrome.storage.local.remove('kodeksSyncLockUntil');
         }

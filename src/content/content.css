@@ -344,22 +344,31 @@ body.theme-dark .priority-deal-count {
     border-color: rgba(0, 0, 0, 0.4) !important;
 }
 
-/* ====SYNC TOAST============================================= */
-.amo-sync-toast {
+/* ====BOTTOM TOAST STACK (amoCRM + Кодекс)=================== */
+.amo-bottom-toasts {
     position: fixed;
-    top: 16px;
+    bottom: 20px;
     right: 20px;
     z-index: 2147483647;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.amo-sync-toast {
+    pointer-events: auto;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 16px;
+    padding: 10px 14px;
     border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
-    animation: slideInRight 0.25s ease-out;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+    animation: fadeInToast 0.2s ease-out;
 }
 
 .amo-sync-toast--loading {
@@ -388,6 +397,27 @@ body.theme-dark .priority-deal-count {
     background: #7f1d1d;
     color: #fef2f2;
     border: 1px solid #ef4444;
+}
+
+.amo-toast-stop-btn {
+    margin-left: 6px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(239, 68, 68, 0.85);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.amo-toast-stop-btn:hover {
+    background: #dc2626;
+}
+
+@keyframes fadeInToast {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes amo-spin {

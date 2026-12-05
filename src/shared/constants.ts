@@ -40,7 +40,8 @@ export const STORAGE_KEYS = {
     aiPanelWidth: 'aiPanelWidth',
     kodeksRegistry: 'kodeksRegistry',
     lastKodeksSyncAt: 'lastKodeksSyncAt',
-    showKodeksInTodo: 'showKodeksInTodo'
+    showKodeksInTodo: 'showKodeksInTodo',
+    kodeksBatchState: 'kodeksBatchState'
 } as const;
 
 

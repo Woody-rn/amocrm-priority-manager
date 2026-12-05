@@ -1,5 +1,10 @@
 import { handleAiChatCompletion, type AiCompletionMessage } from './handlers/ai-chat.handler';
-import { handleKodeksCheckInn, type KodeksCheckSingleMessage } from './handlers/kodeks.handler';
+import {
+    handleKodeksCheckInn,
+    startKodeksBatch,
+    stopKodeksBatch,
+    type KodeksCheckSingleMessage
+} from './handlers/kodeks.handler';
 
 chrome.runtime.onMessage.addListener((incomingMessage, _sender, sendResponse) => {
     if (incomingMessage.action === 'openHelp') {
@@ -20,6 +25,20 @@ chrome.runtime.onMessage.addListener((incomingMessage, _sender, sendResponse) =>
         void handleKodeksCheckInn(msg.inn)
             .then((result) => sendResponse(result))
             .catch((err: Error) => sendResponse({ success: false, error: err.message }));
+        return true;
+    }
+
+    if (incomingMessage.action === 'kodeksStartBatch') {
+        const inns = Array.isArray(incomingMessage.inns) ? (incomingMessage.inns as string[]) : [];
+        const silent = Boolean(incomingMessage.silent);
+        void startKodeksBatch(inns, silent)
+            .then((result) => sendResponse(result))
+            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
+        return true;
+    }
+
+    if (incomingMessage.action === 'kodeksStopBatch') {
+        void stopKodeksBatch().then((result) => sendResponse(result));
         return true;
     }
 
