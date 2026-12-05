@@ -26,12 +26,14 @@
     <main class="options-content">
         <!-- Аналитика -->
         <section class="options-panel" id="tab-analytics">
-            <div class="options-card">
+            <div class="options-card options-card--wide">
                 <div class="chart-header">
-                    <h2>Аналитика клиентов</h2>
+                <h2>Аналитика клиентов</h2>
                     <div class="chart-controls">
-                        <button class="btn btn-small chart-btn active" data-chart="status">По статусам</button>
+                        <button class="btn btn-small chart-btn active" data-chart="heatmap">Тепловая карта</button>
+                        <button class="btn btn-small chart-btn" data-chart="status">По статусам</button>
                         <button class="btn btn-small chart-btn" data-chart="funnel">По воронкам</button>
+                        <button class="btn btn-small chart-btn" data-chart="kodeks">По Кодексу</button>
                     </div>
                 </div>
                 <div class="chart-container" id="statsChartContainer"></div>
@@ -268,10 +270,10 @@
                                 Загрузка статистики хранилища...
                             </p>
                             <div class="options-actions">
-                                <button id="deleteInactiveBtn" type="button" class="btn">
+                                <button id="deleteInactiveBtn" type="button" class="btn" title="Удалить из локальной базы сделки, которые уже закрыты или удалены в amoCRM">
                                     <span data-icon="trash" data-icon-size="14"></span> Удалить неактивные сделки
                                 </button>
-                                <button id="cleanupKodeksBtn" type="button" class="btn">
+                                <button id="cleanupKodeksBtn" type="button" class="btn" title="Удалить из кэша Кодекса результаты проверок по ИНН, для которых больше нет активных сделок в вашей базе">
                                     <span data-icon="reset" data-icon-size="14"></span> Очистить лишние ИНН Кодекса
                                 </button>
                             </div>

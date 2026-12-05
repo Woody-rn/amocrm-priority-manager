@@ -7,13 +7,17 @@ import { StatusConfigService, mergeStatusConfig } from '../../shared/status-conf
 import { getIcon, getStatusBadge, getStatusIconBox } from '../../shared/icons';
 import { exportToExcel } from '../../shared/utils/excel-export';
 
-
 const storage = new StorageService();
 const settingsService = new SettingsService();
 const statusConfigService = new StatusConfigService();
 
 let globalOutsideClickHandler: ((e: MouseEvent) => void) | null = null;
 let globalStorageListener: ((changes: Record<string, chrome.storage.StorageChange>, namespace: string) => void) | null = null;
+let externalFilterSetter: ((funnel: string, status: string) => void) | null = null;
+
+export function applyTableFilters(funnel: string, status: string): void {
+    externalFilterSetter?.(funnel, status);
+}
 
 // ====КОНФИГУРАЦИЯ КОЛОНОК===================================
 
@@ -100,9 +104,15 @@ export function renderTable(
 
     let baseUrl = '';
     let selectedStatus = '';
+    let selectedFunnel = '';
     let showInactive = false;
 
-    // 1. Панель управления (Поиск, Статус, Кнопка колонок, Экспорт)
+    let allClients: Client[] = [];
+    let filteredClients: Client[] = [];
+    let sortKey: keyof Client | null = null;
+    let sortAsc = true;
+
+    // 1. Панель управления (Поиск, Статус, Воронка, Кнопка колонок, Экспорт)
     const controls = document.createElement('div');
     controls.className = 'table-controls';
 
@@ -187,6 +197,29 @@ export function renderTable(
     statusFilterWrapper.appendChild(statusTrigger);
     statusFilterWrapper.appendChild(statusMenu);
 
+    // Фильтр по воронкам (формируется автоматически из сделок до символа ":")
+    const funnelSelect = document.createElement('select');
+    funnelSelect.className = 'table-filter';
+    funnelSelect.innerHTML = '<option value="">Все воронки</option>';
+    funnelSelect.addEventListener('change', () => {
+        selectedFunnel = funnelSelect.value;
+        updateTable();
+    });
+
+    const rebuildFunnelOptions = () => {
+        const uniqueFunnels = Array.from(
+            new Set(
+                allClients
+                    .map((c) => (c.directionAndFunnel || '').split(':')[0].trim())
+                    .filter(Boolean)
+            )
+        ).sort((a, b) => a.localeCompare(b, 'ru'));
+
+        funnelSelect.innerHTML =
+            '<option value="">Все воронки</option>' +
+            uniqueFunnels.map((f) => `<option value="${escapeHtmlAttr(f)}">${escapeHtmlAttr(f)}</option>`).join('');
+        funnelSelect.value = selectedFunnel;
+    };
     // Кнопка "Настройка колонок" и выпадающее меню
     const columnsBtn = document.createElement('button');
     columnsBtn.className = 'table-columns-btn';
@@ -199,7 +232,6 @@ export function renderTable(
     columnsDropdown.className = 'table-columns-dropdown';
     columnsDropdown.style.display = 'none';
 
-    // Группировка колонок
     const groups = [
         { title: 'Основные', keys: ['name', 'status', 'directionAndFunnel'] },
         { title: 'Компания', keys: ['companyUrl', 'parserCompanyName', 'originalCompanyName', 'originalCompanyINN'] },
@@ -242,7 +274,7 @@ export function renderTable(
         columnsDropdown.appendChild(groupDiv);
     });
 
-    // Кнопка "Экспорт в CSV"
+    // Кнопка "Экспорт в Excel"
     const exportBtn = document.createElement('button');
     exportBtn.className = 'table-columns-btn';
     exportBtn.style.display = 'inline-flex';
@@ -250,14 +282,12 @@ export function renderTable(
     exportBtn.style.gap = '6px';
     exportBtn.innerHTML = `${getIcon('download', 14)} Экспорт в Excel`;
 
-    // Обработчик клика по кнопке колонок
     columnsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         statusFilterWrapper.classList.remove('is-open');
         columnsDropdown.style.display = columnsDropdown.style.display === 'none' ? 'block' : 'none';
     });
 
-    // Защита от утечки памяти
     if (globalOutsideClickHandler) {
         document.removeEventListener('click', globalOutsideClickHandler);
     }
@@ -276,6 +306,8 @@ export function renderTable(
 
     controls.appendChild(searchInput);
     controls.appendChild(statusFilterWrapper);
+    controls.appendChild(funnelSelect);
+
     const inactiveLabel = document.createElement('label');
     inactiveLabel.className = 'checkbox-label';
     inactiveLabel.style.fontSize = '13px';
@@ -290,7 +322,7 @@ export function renderTable(
     });
 
     inactiveLabel.appendChild(inactiveCheckbox);
-    inactiveLabel.appendChild(document.createTextNode('Показывать неактивные'));
+    inactiveLabel.appendChild(document.createTextNode('Показать неактивных'));
     controls.appendChild(inactiveLabel);
 
     controls.appendChild(columnsBtn);
@@ -306,18 +338,17 @@ export function renderTable(
     tableWrapper.appendChild(table);
     container.appendChild(tableWrapper);
 
-    // 3. Данные
-    let allClients: Client[] = [];
-    let filteredClients: Client[] = [];
-    let sortKey: keyof Client | null = null;
-    let sortAsc = true;
-
+    // 3. Фильтрация и отрисовка
     const updateTable = () => {
         const query = searchInput.value.toLowerCase().trim();
 
         filteredClients = allClients.filter((c) => {
-            if (!showInactive && c.isInactive) return false;
+            if (Boolean(c.isInactive) !== showInactive) return false;
             if (selectedStatus && c.status !== selectedStatus) return false;
+            if (selectedFunnel) {
+                const clientFunnel = (c.directionAndFunnel || '').split(':')[0].trim();
+                if (clientFunnel !== selectedFunnel) return false;
+            }
             if (query) {
                 const fields = [
                     c.name,
@@ -347,7 +378,17 @@ export function renderTable(
         renderTableBody();
     };
 
+    externalFilterSetter = (funnel: string, status: string) => {
+        selectedFunnel = funnel;
+        selectedStatus = status;
+        funnelSelect.value = funnel;
+        updateTriggerLabel();
+        buildFilterOptions();
+        updateTable();
+    };
+
     const renderTableBody = () => {
+
         table.innerHTML = '';
 
         const visibleCols = activeColumns.filter((c) => c.visible);
@@ -501,6 +542,7 @@ export function renderTable(
         if (changes[STORAGE_KEYS.clients]) {
             void storage.getAllClients().then((clients) => {
                 allClients = clients;
+                rebuildFunnelOptions();
                 updateTable();
             });
         }
@@ -516,6 +558,7 @@ export function renderTable(
         updateTriggerLabel();
         buildFilterOptions();
         allClients = await storage.getAllClients();
+        rebuildFunnelOptions();
         updateTable();
     };
 
@@ -525,6 +568,14 @@ export function renderTable(
 }
 
 // ====НАСТРОЙКИ===============================================
+
+function escapeHtmlAttr(str: string): string {
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
 async function saveTableSettings(): Promise<void> {
     const settings: TableSettings = {

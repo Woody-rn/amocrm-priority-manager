@@ -21,11 +21,14 @@ import { renderHistory } from './components/render-history';
 import { renderStatusProfile } from './components/render-status-profile';
 import { YandexDiskStorage } from '../shared/cloud/YandexDiskStorage';
 import { DiagnosticsService } from '../shared/diagnostics';
-import { loadTableSettings, renderTable } from './components/render-table';
+import { loadTableSettings, renderTable, applyTableFilters } from './components/render-table';
+import { getIcon, getStatusIconBox, injectDataIcons } from '../shared/icons';
+import { hexToRgba } from '../shared/utils/color-math';
+
 import { STORAGE_KEYS } from '../shared/constants';
-import { getIcon, injectDataIcons } from '../shared/icons';
 import { renderMonitoring } from './components/render-monitoring';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
+
 
 class OptionsApp {
     private storage = new StorageService();
@@ -33,7 +36,7 @@ class OptionsApp {
     private statusConfigService = new StatusConfigService();
     private cloudStorage = new YandexDiskStorage();
     private chart: Chart<'bar', number[], string> | null = null;
-    private currentChartType: 'status' | 'funnel' = 'status';
+    private currentChartType: 'heatmap' | 'status' | 'funnel' | 'kodeks' = 'heatmap';
     private diag = new DiagnosticsService('options');
 
     private kodeksStorage = new KodeksStorageService();
@@ -57,7 +60,7 @@ class OptionsApp {
         this.setupTabs();
         this.checkHash();
         this.addEventListeners();
-        await this.renderChart('status');
+        await this.renderChart('heatmap');
         await this.renderTableTab();
         await this.renderMonitoringTab();
         await this.updateDbMaintenanceStats();
@@ -239,10 +242,12 @@ class OptionsApp {
         });
     }
 
-    private async renderChart(type: 'status' | 'funnel' = this.currentChartType): Promise<void> {
+    private async renderChart(
+        type: 'heatmap' | 'status' | 'funnel' | 'kodeks' = this.currentChartType
+    ): Promise<void> {
         this.currentChartType = type;
 
-        document.querySelectorAll('.chart-btn').forEach((btn) => {
+        document.querySelectorAll('.chart-btn[data-chart]').forEach((btn) => {
             btn.classList.toggle('active', (btn as HTMLElement).dataset.chart === type);
         });
 
@@ -261,7 +266,8 @@ class OptionsApp {
         const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
 
         if (clients.length === 0) {
-            container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 100px;">Нет данных для отображения</p>`;
+            container.style.height = '240px';
+            container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 90px;">Нет данных для отображения</p>`;
             if (this.chart) {
                 this.chart.destroy();
                 this.chart = null;
@@ -269,6 +275,108 @@ class OptionsApp {
             return;
         }
 
+        if (type === 'heatmap') {
+            if (this.chart) {
+                this.chart.destroy();
+                this.chart = null;
+            }
+            container.style.height = 'auto';
+
+            const activeCols = STATUS_ORDER.filter(
+                (st) => allowedStatuses.includes(st) && clients.some((c) => c.status === st)
+            );
+
+            const matrix = new Map<string, Map<ClientStatus, number>>();
+            const rowTotals = new Map<string, number>();
+
+            clients.forEach((c) => {
+                if (!allowedStatuses.includes(c.status)) return;
+                const funnel = (c.directionAndFunnel || 'Не указана').split(':')[0].trim();
+                if (!matrix.has(funnel)) matrix.set(funnel, new Map());
+                const row = matrix.get(funnel)!;
+                row.set(c.status, (row.get(c.status) || 0) + 1);
+                rowTotals.set(funnel, (rowTotals.get(funnel) || 0) + 1);
+            });
+
+            const sortedFunnels = Array.from(rowTotals.entries())
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'))
+                .map(([name]) => name);
+
+            let maxVal = 1;
+            matrix.forEach((row) => {
+                row.forEach((val) => {
+                    if (val > maxVal) maxVal = val;
+                });
+            });
+
+            const colTotals = new Map<ClientStatus, number>();
+            activeCols.forEach((st) => {
+                const sum = clients.filter((c) => c.status === st).length;
+                colTotals.set(st, sum);
+            });
+
+            const headerCells = activeCols
+                .map((st) => {
+                    const cfg = this.statusConfig[st];
+                    return `<th><div class="heatmap-th-status" title="${cfg.fullLabel}">${getStatusIconBox(cfg, 20, 12)}<span>${cfg.label}</span></div></th>`;
+                })
+                .join('');
+
+            const bodyRows = sortedFunnels
+                .map((funnel) => {
+                    const row = matrix.get(funnel)!;
+                    const cells = activeCols
+                        .map((st) => {
+                            const count = row.get(st) || 0;
+                            if (count === 0) {
+                                return `<td class="heatmap-cell heatmap-cell--zero">0</td>`;
+                            }
+                            const alpha = (0.14 + (count / maxVal) * 0.62).toFixed(2);
+                            const bg = hexToRgba(this.statusConfig[st].color, Number(alpha));
+                            return `<td class="heatmap-cell heatmap-cell--clickable" data-hm-funnel="${this.escapeAttr(funnel)}" data-hm-status="${st}" style="background-color: ${bg};" title="${funnel} → ${this.statusConfig[st].label}: ${count} (нажмите для фильтрации таблицы)">${count}</td>`;
+                        })
+                        .join('');
+
+                    return `<tr><td>${this.escapeAttr(funnel)}</td>${cells}<td class="heatmap-total-col">${rowTotals.get(funnel) || 0}</td></tr>`;
+                })
+                .join('');
+
+            const footerCells = activeCols
+                .map((st) => `<td>${colTotals.get(st) || 0}</td>`)
+                .join('');
+
+            container.innerHTML = `
+                <div class="heatmap-wrapper">
+                    <table class="heatmap-table">
+                        <thead>
+                            <tr>
+                                <th>Воронка</th>
+                                ${headerCells}
+                                <th class="heatmap-total-col">Всего</th>
+                            </tr>
+                        </thead>
+                        <tbody>${bodyRows}</tbody>
+                        <tfoot>
+                            <tr class="heatmap-total-row">
+                                <td>Итого</td>
+                                ${footerCells}
+                                <td>${clients.length}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+
+            container.querySelectorAll<HTMLElement>('.heatmap-cell--clickable').forEach((cell) => {
+                cell.addEventListener('click', () => {
+                    const f = cell.dataset.hmFunnel || '';
+                    const s = cell.dataset.hmStatus || '';
+                    applyTableFilters(f, s);
+                    document.getElementById('tableCard')?.scrollIntoView({ behavior: 'smooth' });
+                });
+            });
+            return;
+        }
         container.innerHTML = '<canvas id="statsChart"></canvas>';
         const canvas = document.getElementById('statsChart') as HTMLCanvasElement;
 
@@ -294,23 +402,61 @@ class OptionsApp {
             clients.forEach((c) => {
                 if (!allowedStatuses.includes(c.status)) return;
 
-                const funnel = c.directionAndFunnel || 'Не указана';
+                const funnel = (c.directionAndFunnel || 'Не указана').split(':')[0].trim();
                 funnelCounts[funnel] = (funnelCounts[funnel] || 0) + 1;
             });
 
-            const sortedFunnels = Object.entries(funnelCounts).sort((a, b) =>
-                a[0].localeCompare(b[0], 'ru')
+            const sortedFunnels = Object.entries(funnelCounts).sort(
+                (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru')
             );
 
             labels = sortedFunnels.map(([name]) => name);
             data = sortedFunnels.map(([, count]) => count);
             colors = sortedFunnels.map(() => (isDark ? '#64b5f6' : '#2196f3'));
+        } else if (type === 'kodeks') {
+            const registry = await this.kodeksStorage.getRegistry();
+            const uniqueInns = new Set(
+                clients
+                    .map((c) => c.originalCompanyINN?.trim())
+                    .filter((inn): inn is string => Boolean(inn && /^\d{10,12}$/.test(inn)))
+            );
+
+            let free = 0;
+            let stopList = 0;
+            let other = 0;
+            let us = 0;
+            let unchecked = 0;
+
+            uniqueInns.forEach((inn) => {
+                const rec = registry[inn];
+                if (!rec) unchecked++;
+                else if (rec.state === 'free') free++;
+                else if (rec.state === 'stop_list') stopList++;
+                else if (rec.state === 'assigned_us') us++;
+                else if (rec.state === 'assigned_other') other++;
+            });
+
+            const items = [
+                { label: 'Свободны', count: free, color: '#16a34a' },
+                { label: 'В стоп-листе', count: stopList, color: '#d97706' },
+                { label: 'Заняты конкурентами', count: other, color: '#dc2626' },
+                { label: 'Наши закреплённые', count: us, color: '#2563eb' },
+                { label: 'Не проверены', count: unchecked, color: '#6b7280' }
+            ].filter((item) => item.count > 0);
+
+            labels = items.map((i) => i.label);
+            data = items.map((i) => i.count);
+            colors = items.map((i) => i.color);
         }
 
         if (data.length === 0) {
-            container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 100px;">Нет данных для этого графика</p>`;
+            container.style.height = '240px';
+            container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 90px;">Нет данных для этого графика</p>`;
             return;
         }
+
+        const dynamicHeight = Math.max(240, labels.length * 36 + 60);
+        container.style.height = `${dynamicHeight}px`;
 
         this.chart = new Chart<'bar', number[], string>(canvas, {
             type: 'bar',
@@ -353,6 +499,15 @@ class OptionsApp {
             }
         });
     }
+
+    private escapeAttr(s: string): string {
+        return s
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
 
     private renderFeaturesAndHistory(): void {
         const featuresContainer = document.getElementById('featuresContainer');
@@ -676,10 +831,10 @@ class OptionsApp {
         document.querySelector('[data-tab="analytics"]')?.addEventListener('click', () => {
             void this.renderChart();
         });
-        document.querySelectorAll('.chart-btn').forEach((btn) => {
+        document.querySelectorAll('.chart-btn[data-chart]').forEach((btn) => {
             btn.addEventListener('click', (e) => {
-                const type = (e.target as HTMLElement).dataset.chart as 'status' | 'funnel';
-                void this.renderChart(type);
+                const type = (e.currentTarget as HTMLElement).dataset.chart as 'heatmap' | 'status' | 'funnel' | 'kodeks';
+                if (type) void this.renderChart(type);
             });
         });
         document.getElementById('exportBtn')?.addEventListener('click', () => void this.handleExport());
