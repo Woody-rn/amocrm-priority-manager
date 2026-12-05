@@ -6,7 +6,7 @@ import { KODEKS_CONFIG } from '../../shared/constants';
 import { getIcon } from '../../shared/icons';
 import { exportToExcel } from '../../shared/utils/excel-export';
 
-type MonitoringFilter = 'all' | 'free' | 'due' | 'assigned_other' | 'assigned_us';
+type MonitoringFilter = 'all' | 'free' | 'due' | 'stop_list' | 'assigned_other' | 'assigned_us';
 
 interface CompanyMonitoringRow {
     inn: string;
@@ -65,6 +65,7 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
     const otherCount = rows.filter((r) => r.record?.state === 'assigned_other').length;
     const usCount = rows.filter((r) => r.record?.state === 'assigned_us').length;
     const dueCount = rows.filter((r) => r.isDue).length;
+    const stopListCount = rows.filter((r) => r.record?.state === 'stop_list').length;
 
     let currentFilter: MonitoringFilter = 'all';
     let searchQuery = '';
@@ -104,9 +105,11 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                 <button type="button" class="btn btn-small chart-btn active" data-kfilter="all">Все с ИНН (${rows.length})</button>
                 <button type="button" class="btn btn-small chart-btn" data-kfilter="free">Свободны (${freeCount})</button>
                 <button type="button" class="btn btn-small chart-btn" data-kfilter="due">К проверке (${dueCount})</button>
+                <button type="button" class="btn btn-small chart-btn" data-kfilter="stop_list">В стоп-листе (${stopListCount})</button>
                 <button type="button" class="btn btn-small chart-btn" data-kfilter="assigned_other">Заняты конкурентами (${otherCount})</button>
                 <button type="button" class="btn btn-small chart-btn" data-kfilter="assigned_us">Наши закреплённые (${usCount})</button>
             </div>
+
 
             <div class="table-controls">
                 <input type="text" id="kodeksSearchInput" class="table-search" placeholder="Поиск по компании, ИНН или дилеру...">
@@ -137,6 +140,7 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
     const getFilteredRows = () => {
         const q = searchQuery.toLowerCase().trim();
         return rows.filter((r) => {
+            if (currentFilter === 'stop_list' && r.record?.state !== 'stop_list') return false;
             if (currentFilter === 'free' && r.record?.state !== 'free') return false;
             if (currentFilter === 'assigned_other' && r.record?.state !== 'assigned_other') return false;
             if (currentFilter === 'assigned_us' && r.record?.state !== 'assigned_us') return false;
@@ -179,8 +183,11 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
                         statusHtml = `<span style="color: #2563eb; font-weight: 600;">🛡️ Закреплена за нами</span>`;
                     } else if (r.record.state === 'not_found') {
                         statusHtml = `<span style="color: #6b7280;">Не найдена</span>`;
+                    } else if (r.record.state === 'stop_list') {
+                        statusHtml = `<span style="color: #d97706; font-weight: 600;">⏳ В стоп-листе</span>`;
                     } else {
-                        statusHtml = `<span style="color: #dc2626; font-weight: 600;">🔒 Занята</span>`;
+                        const isNormacs = r.record.rawText.toLowerCase().includes('normacs');
+                        statusHtml = `<span style="color: #dc2626; font-weight: 600;">🔒 Занята${isNormacs ? ' (NormaCS)' : ''}</span>`;
                     }
                 }
 
@@ -252,6 +259,7 @@ export async function renderMonitoring(container: HTMLElement): Promise<void> {
             free: 'Свободна',
             assigned_other: 'Занята конкурентом',
             assigned_us: 'Закреплена за нами',
+            stop_list: 'В стоп-листе',
             not_found: 'Не найдена'
         };
 

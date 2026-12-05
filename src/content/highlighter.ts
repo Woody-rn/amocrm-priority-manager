@@ -257,13 +257,15 @@ export class Highlighter {
         } else if (record.state === 'not_found') {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--not-found';
             badgeLink.innerHTML = `${getIcon('info', 11)} <span>Кодекс: Не найден</span>`;
+        } else if (record.state === 'stop_list') {
+            badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--stop-list';
+            const tillLabel = record.till ? ` до ${record.till}` : '';
+            badgeLink.innerHTML = `${getIcon('statusPassive', 11)} <span>Кодекс: Стоп-лист${tillLabel}</span>`;
         } else {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--other';
-            const shortPartner = record.partnerName
-                ? record.partnerName.replace(/ООО\s*|ЗАО\s*|АО\s*|["«»]|\(\d+\)/g, '').trim()
-                : 'Занят';
             const tillLabel = record.till ? ` до ${record.till}` : '';
-            badgeLink.innerHTML = `${getIcon('warning', 11)} <span>Кодекс: ${shortPartner}${tillLabel}</span>`;
+            const normacsTag = record.rawText.toLowerCase().includes('normacs') ? ' (NormaCS)' : '';
+            badgeLink.innerHTML = `${getIcon('warning', 11)} <span>Кодекс: Занят${normacsTag}${tillLabel}</span>`;
         }
 
         const checkedDate = new Date(record.checkedAt).toLocaleString('ru-RU');
@@ -322,6 +324,9 @@ export class Highlighter {
         } else if (record.state === 'assigned_us') {
             shield.className = `priority-kodeks-shield priority-kodeks-badge--us${leadingClass}`;
             shield.innerHTML = getIcon('check', 11);
+        } else if (record.state === 'stop_list') {
+            shield.className = `priority-kodeks-shield priority-kodeks-badge--stop-list${leadingClass}`;
+            shield.innerHTML = getIcon('statusPassive', 11);
         } else {
             shield.className = `priority-kodeks-shield priority-kodeks-badge--other${leadingClass}`;
             shield.innerHTML = getIcon('warning', 11);

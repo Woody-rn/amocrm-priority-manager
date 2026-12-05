@@ -100,20 +100,20 @@
     position: absolute;
     z-index: 99999;
     background: #fff;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    padding: 8px;
+    border-radius: 7px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    max-width: 520px;
+    gap: 4px;
+    max-width: 440px;
 }
 
 .quick-panel__row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    padding-bottom: 6px;
+    gap: 4px;
+    padding-bottom: 4px;
     border-bottom: 1px solid #f0f0f0;
 }
 
@@ -123,28 +123,29 @@
 }
 
 .quick-panel__button {
-    border: 2px solid transparent;
+    border: 1.5px solid transparent;
     background: #ffffff;
-    padding: 6px 10px;
-    border-radius: 6px;
+    padding: 3px 7px;
+    border-radius: 5px;
     cursor: pointer;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
-    transition: all 0.2s;
+    line-height: 1.2;
+    transition: all 0.15s;
     font-family: inherit;
     white-space: nowrap;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     color: #333;
 }
 
 .quick-panel__button:hover {
     transform: translateY(-1px);
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
     background: #f9f9f9;
 }
 
 .quick-panel__button--current {
-    border: 2px solid transparent !important;
+    border: 1.5px solid transparent !important;
     background: linear-gradient(
             120deg,
             rgba(33, 150, 243, 0.2),
@@ -153,7 +154,7 @@
     );
     background-size: 300% 300%;
     animation: gradient-shift 3s ease infinite;
-    font-weight: bold;
+    font-weight: 700;
     color: #333 !important;
 }
 
@@ -172,29 +173,33 @@
 .quick-panel__group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-bottom: 6px;
+    gap: 4px;
+    padding-bottom: 4px;
     border-bottom: 1px solid #f0f0f0;
 }
 
 .quick-panel__group-header {
-    border: 2px solid transparent;
+    border: 1.5px solid transparent;
     background: #ffffff;
-    padding: 6px 10px;
-    border-radius: 6px;
+    padding: 4px 7px;
+    border-radius: 5px;
     cursor: pointer;
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.2;
     font-family: inherit;
-    font-weight: bold;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     color: #333;
 }
 
 .quick-panel__group-items {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-top: 6px;
+    gap: 4px;
+    padding-top: 4px;
+    padding-left: 10px;
+    margin-left: 6px;
+    border-left: 2px solid rgba(91, 138, 221, 0.35);
 }
 
 /* ====QUICK PANEL DARK THEME================================= */
@@ -535,6 +540,12 @@ body.theme-dark .priority-deal-count {
     border-color: #fca5a5 !important;
 }
 
+.priority-kodeks-badge--stop-list {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border-color: #fcd34d !important;
+}
+
 .priority-kodeks-badge--us {
     background: #dbeafe !important;
     color: #1e40af !important;
@@ -590,30 +601,28 @@ body.theme-dark .priority-deal-count {
     filter: brightness(0.95) !important;
 }
 
-.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading),
-.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading) > div,
-.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading) .block-selectable {
+.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading) {
     position: relative !important;
-    overflow: visible !important;
+}
+
+.js-list-row .list-row__cell:has(.priority-kodeks-shield--leading) .block-selectable {
+    padding-right: 26px !important;
 }
 
 .priority-kodeks-shield--leading {
     position: absolute !important;
-    left: -20px !important;
+    left: auto !important;
+    right: 6px !important;
     top: 50% !important;
     transform: translateY(-50%) !important;
     width: 16px !important;
     height: 16px !important;
     margin: 0 !important;
-    z-index: 10 !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
-    transition: opacity 0.15s ease, transform 0.15s ease !important;
+    z-index: 5 !important;
+    transition: transform 0.15s ease, filter 0.15s ease !important;
 }
 
 .priority-kodeks-shield--leading:hover {
     transform: translateY(-50%) scale(1.18) !important;
-}
-
-.js-list-row:hover .priority-kodeks-shield--leading:not(:hover) {
-    opacity: 0.3 !important;
+    filter: brightness(0.95) !important;
 }

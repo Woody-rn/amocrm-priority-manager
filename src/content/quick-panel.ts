@@ -53,7 +53,7 @@ export class QuickPanel {
         const scrollX = window.pageXOffset || document.documentElement.scrollLeft;
         const scrollY = window.pageYOffset || document.documentElement.scrollTop;
 
-        const panelWidth = 350;
+        const panelWidth = 290;
         let leftPosition = rect.right + scrollX + 10;
 
         if (rect.right + panelWidth > window.innerWidth) {
@@ -103,8 +103,7 @@ export class QuickPanel {
 
         const activeRow = filter(['new', 'hot', 'warm']);
         const currentRow = filter(['active', 'renewal']);
-        const archiveRow = filter(['dead', 'not_target']);
-        const unclearRow = filter(['unclear']);
+        const archiveRow = filter(['dead', 'not_target', 'unclear']);
 
         if (activeRow.length > 0) panel.appendChild(this.renderRow(activeRow));
         if (currentRow.length > 0) panel.appendChild(this.renderRow(currentRow));
@@ -113,7 +112,6 @@ export class QuickPanel {
         if (coldGroup) panel.appendChild(coldGroup);
 
         if (archiveRow.length > 0) panel.appendChild(this.renderRow(archiveRow));
-        if (unclearRow.length > 0) panel.appendChild(this.renderRow(unclearRow));
 
         if (panel.children.length === 0) {
             const msg = document.createElement('div');
@@ -144,8 +142,8 @@ export class QuickPanel {
         button.style.borderColor = config.color;
         button.style.display = 'inline-flex';
         button.style.alignItems = 'center';
-        button.style.gap = '6px';
-        button.innerHTML = `${getStatusIconBox(config, 18, 11)} <span>${config.fullLabel}</span>`;
+        button.style.gap = '4px';
+        button.innerHTML = `${getStatusIconBox(config, 15, 10)} <span>${config.fullLabel}</span>`;
 
         if (status === this.currentStatus) {
             button.classList.add('quick-panel__button--current');
@@ -187,13 +185,13 @@ export class QuickPanel {
         header.style.display = 'flex';
         header.style.alignItems = 'center';
         header.style.justifyContent = 'space-between';
-        header.style.gap = '6px';
+        header.style.gap = '4px';
 
         const updateHeader = () => {
             const arrowIcon = getIcon(this.coldGroupOpen ? 'chevronDown' : 'chevronRight', 13);
             header.innerHTML = `
-                <span style="display:inline-flex;align-items:center;gap:6px;">
-                    ${getStatusIconBox(firstColdConfig, 18, 11)}
+                <span style="display:inline-flex;align-items:center;gap:4px;">
+                    ${getStatusIconBox(firstColdConfig, 15, 10)}
                     <span>${GROUP_LABELS.cold} (${coldStatuses.length})</span>
                 </span>
                 ${arrowIcon}

@@ -44,7 +44,7 @@ const kodeksStorage = new KodeksStorageService();
 function decodeHtmlEntities(str: string): string {
     return str
         .replace(/&quot;/g, '"')
-        .replace(/&#039;/g, "'")
+        .replace(/&#039;/g, '\'')
         .replace(/&amp;/g, '&')
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>');
@@ -117,15 +117,16 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
 
     const seldonCard = cards.find((c) => c.searchInstance === 'seldon') || cards[0];
     const kodeksCard = cards.find((c) => c.searchInstance === 'kodeks');
+    const normacsCards = cards.filter((c) => c.searchInstance === 'normacs');
 
     const companyName =
         kodeksCard?.shortName ||
         seldonCard?.shortName ||
         kodeksCard?.fullName ||
         seldonCard?.fullName ||
+        normacsCards[0]?.fullName ||
         null;
 
-    // Собираем сведения о дилере и дате till из обеих карточек (только основной статус ТЭ)
     const descSeldon = seldonCard?.status?.description;
     const descKodeks = kodeksCard?.status?.description;
 
@@ -138,21 +139,59 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
         (descKodeks?.till || descSeldon?.till || officeWithPartner?.assignmentDateTo || '')
             .trim() || null;
 
-    const rawText = (
-        descSeldon?.data ||
-        descKodeks?.data ||
-        kodeksCard?.status?.instances?.status ||
-        ''
-    ).trim();
+    // Проверяем признаки стоп-листа (в карточках ТЭ или NormaCS)
+    const isStopList = [seldonCard, kodeksCard, ...normacsCards].some(
+        (c) =>
+            c?.status?.description?.data?.toLowerCase().includes('стоп-лист') ||
+            c?.status?.instances?.status?.toLowerCase().includes('стоп-лист') ||
+            (c?.offices || []).some((o) => o.status?.toLowerCase().includes('стоп-лист'))
+    );
+
+    // Проверяем закрепление или действующий статус по NormaCS
+    const activeNormacsCard = normacsCards.find(
+        (c) =>
+            c.status?.description?.color === 'red' ||
+            Boolean(c.status?.description?.data)
+    );
+    const normacsRawStatus =
+        activeNormacsCard?.status?.description?.data ||
+        (seldonCard?.status?.instances?.trademark === 'NormaCS'
+            ? seldonCard.status.instances.status
+            : '') ||
+        '';
+
+    const hasNormacs = Boolean(activeNormacsCard || normacsRawStatus);
+    const kodeksData = (descKodeks?.data || '').trim();
+
+    let rawText: string;
+    if (hasNormacs) {
+        if (kodeksData && kodeksData.toLowerCase() !== 'недействующий') {
+            rawText = kodeksData.toLowerCase().includes('normacs')
+                ? kodeksData
+                : `${kodeksData} [NormaCS]`;
+        } else {
+            rawText = normacsRawStatus || 'Закреплен [NormaCS]';
+        }
+    } else {
+        rawText = (
+            kodeksData ||
+            descSeldon?.data ||
+            kodeksCard?.status?.instances?.status ||
+            ''
+        ).trim();
+    }
 
     let state: KodeksAssignState = 'free';
 
     if (partnerName && partnerName.toLowerCase().includes(KODEKS_CONFIG.ourCompanyKeyword)) {
         state = 'assigned_us';
+    } else if (isStopList) {
+        state = 'stop_list';
     } else if (
         partnerName ||
         descSeldon?.color === 'red' ||
-        kodeksCard?.status?.instances?.status === 'Действующий'
+        kodeksCard?.status?.instances?.status === 'Действующий' ||
+        Boolean(activeNormacsCard)
     ) {
         state = 'assigned_other';
     } else if (descSeldon?.color === 'green') {
@@ -165,7 +204,13 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
         companyName,
         partnerName,
         till,
-        rawText: rawText || (state === 'free' ? 'ТЭ: Доступна для закрепления' : 'ТЭ: Закреплена'),
+        rawText:
+            rawText ||
+            (state === 'stop_list'
+                ? 'В стоп-листе'
+                : state === 'free'
+                    ? 'Доступна для закрепления'
+                    : 'Закреплена'),
         checkedAt: nowIso
     };
 

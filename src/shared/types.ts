@@ -98,9 +98,10 @@ export interface TableSettings {
 // ====KODEKS MONITORING=======================================
 
 export type KodeksAssignState =
-    | 'free'            // Свободна для закрепления по ТЭ
-    | 'assigned_other'  // Закреплена за другим дилером / действующий у конкурента
+    | 'free'            // Свободна для закрепления
+    | 'assigned_other'  // Закреплена за другим дилером / действующий у конкурента (ТЭ или NormaCS)
     | 'assigned_us'     // Закреплена за нами (ИнфоИндастри)
+    | 'stop_list'       // В стоп-листе (пауза после прошлого закрепления до даты till)
     | 'not_found';      // ИНН не найден в ЕГРЮЛ/Кодексе
 
 export interface KodeksCheckResult {

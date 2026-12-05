@@ -375,8 +375,7 @@ class ContentApp {
             }
         });
 
-        const container = document.querySelector('.content-table') || document.getElementById('list_table') || document.body;
-        this.domObserver.observe(container, { childList: true, subtree: true });
+        this.domObserver.observe(document.body, { childList: true, subtree: true })
     }
 
     // ====EVENTS===============================================
@@ -491,9 +490,20 @@ class ContentApp {
             () => this.getSavedSidebarWidth(),
             (width) => this.saveSidebarWidth(width),
             () => {
-                if (!this.aiPanel.openFromHandle()) {
-                    this.syncToast.showInfo('Откройте карточку любой сделки, чтобы запустить ИИ-анализ');
+                if (this.aiPanel.openFromHandle()) return;
+
+                const textarea = document.querySelector('textarea#person_n') as HTMLTextAreaElement | null;
+                const fallbackLeadId =
+                    (textarea ? extractLeadIdFromElement(textarea) : null) ||
+                    location.href.match(/\/leads\/detail\/(\d+)/)?.[1] ||
+                    null;
+
+                if (fallbackLeadId) {
+                    this.aiPanel.setLeadId(fallbackLeadId);
+                    if (this.aiPanel.openFromHandle()) return;
                 }
+
+                this.syncToast.showInfo('Откройте карточку любой сделки, чтобы запустить ИИ-анализ');
             }
         );
         await handle.create();
