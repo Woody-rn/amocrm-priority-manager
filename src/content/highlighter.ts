@@ -248,24 +248,28 @@ export class Highlighter {
         badgeLink.target = '_blank';
         badgeLink.rel = 'noopener noreferrer';
 
+        const shortTill = record.till
+            ? record.till.replace(/^(\d{2}\.\d{2})\.\d{2}(\d{2})$/, '$1.$2')
+            : '';
+
         if (record.state === 'free') {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--free';
-            badgeLink.innerHTML = `${getIcon('checkCircle', 11)} <span>Кодекс: Свободен</span>`;
+            badgeLink.innerHTML = `${getIcon('checkCircle', 11)} <span>Свободен</span>`;
         } else if (record.state === 'assigned_us') {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--us';
-            badgeLink.innerHTML = `${getIcon('check', 11)} <span>Кодекс: Наш клиент</span>`;
+            badgeLink.innerHTML = `${getIcon('check', 11)} <span>Наш клиент</span>`;
         } else if (record.state === 'not_found') {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--not-found';
-            badgeLink.innerHTML = `${getIcon('info', 11)} <span>Кодекс: Не найден</span>`;
+            badgeLink.innerHTML = `${getIcon('info', 11)} <span>Не найден</span>`;
         } else if (record.state === 'stop_list') {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--stop-list';
-            const tillLabel = record.till ? ` до ${record.till}` : '';
-            badgeLink.innerHTML = `${getIcon('statusPassive', 11)} <span>Кодекс: Стоп-лист${tillLabel}</span>`;
+            const tillLabel = shortTill ? ` до ${shortTill}` : '';
+            badgeLink.innerHTML = `${getIcon('statusPassive', 11)} <span>Стоп-лист${tillLabel}</span>`;
         } else {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--other';
-            const tillLabel = record.till ? ` до ${record.till}` : '';
-            const normacsTag = record.rawText.toLowerCase().includes('normacs') ? ' (NormaCS)' : '';
-            badgeLink.innerHTML = `${getIcon('warning', 11)} <span>Кодекс: Занят${normacsTag}${tillLabel}</span>`;
+            const tillLabel = shortTill ? ` до ${shortTill}` : '';
+            const normacsTag = record.rawText.toLowerCase().includes('normacs') ? ' (Норма)' : '';
+            badgeLink.innerHTML = `${getIcon('warning', 11)} <span>Занят${normacsTag}${tillLabel}</span>`;
         }
 
         const checkedDate = new Date(record.checkedAt).toLocaleString('ru-RU');

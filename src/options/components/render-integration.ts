@@ -47,6 +47,13 @@ export function renderIntegration(container: HTMLElement): void {
                     Пакетная загрузка карточек привязанных компаний для получения точного юридического названия (<code>originalCompanyName</code>), ссылки (<code>companyUrl</code>) и ИНН из поля <code>field_id: 1699317</code> (<code>originalCompanyINN</code>).
                 </div>
             </div>
+            <div class="help-tech-item help-tech-item--info">
+                <div class="help-tech-header">6. GET /api/v4/leads/{id}?with=companies — Точечное обновление карточки</div>
+                <div class="help-tech-desc">
+                    При открытии карточки сделки (<code>/leads/detail</code>), если она уже есть в вашей локальной БД, расширение в фоне запрашивает её актуальное название, этап воронки и реквизиты компании (с защитой от повторных запросов чаще раза в 15 секунд).
+                </div>
+            </div>
+
         </div>
     `;
     container.appendChild(apiSection);
@@ -113,7 +120,7 @@ export function renderIntegration(container: HTMLElement): void {
             <div class="help-tech-item help-tech-item--warning">
                 <div class="help-tech-header">Мониторинг Кодекс (src/background/handlers/kodeks.handler.ts)</div>
                 <div class="help-tech-desc">
-                    Фоновые запросы к <code>https://search.kodeks.ru/monitoring?query=&lt;ИНН&gt;</code> с <code>credentials: 'include'</code>, разбор JSON-структуры <code>full_info</code> (статус ТЭ, дилер и дата <code>till</code>) и сохранение в реестр <code>kodeksRegistry</code>.
+                    Фоновые запросы к <code>https://kodeks.ru;</code> с <code>credentials: 'include'</code>, разбор JSON-структуры <code>full_info</code> (ТЭ, NormaCS, стоп-лист, дилер и дата <code>till</code>) и выполнение массовой очереди проверок в Service Worker (<code>kodeksBatchState</code>) независимо от открытых вкладок.
                 </div>
             </div>
         </div>
