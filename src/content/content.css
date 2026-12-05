@@ -259,20 +259,21 @@
     display: flex !important;
     align-items: center !important;
     gap: 6px !important;
-    width: fit-content !important;
-    margin-left: auto !important;
+    width: calc(100% - 16px) !important;
+    margin-left: 0 !important;
     margin-top: 8px !important;
     margin-right: 16px !important;
     white-space: nowrap !important;
 }
 
-/* Стили для бейджа статуса внутри обертки */
+/* Стили для бейджа статуса внутри обертки (всегда прижат к правому краю) */
 .priority-badges-wrapper .priority-badge-fixed {
-    margin: 0 !important;
+    margin: 0 0 0 auto !important;
     display: inline-flex !important;
     align-items: center !important;
     gap: 4px !important;
 }
+
 
 .priority-badge-fixed {
     padding: 4px 8px !important;
@@ -529,7 +530,7 @@ body.theme-dark .priority-deal-count {
     display: inline-flex !important;
     align-items: center !important;
     gap: 3px !important;
-    margin-left: 4px !important;
+    margin-left: 0 !important;
 }
 
 .priority-kodeks-badge {

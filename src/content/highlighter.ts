@@ -151,6 +151,8 @@ export class Highlighter {
         const wrapper = document.createElement('span');
         wrapper.className = this.BADGES_WRAPPER_CLASS;
 
+        this.appendKodeksControl(wrapper, client);
+
         const statusBadge = document.createElement('span');
         statusBadge.className = this.BADGE_FIXED_CLASS;
         statusBadge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
@@ -166,7 +168,6 @@ export class Highlighter {
         }
 
         this.appendAiBadge(wrapper, status, client);
-        this.appendKodeksControl(wrapper, client);
 
         element.insertAdjacentElement('afterend', wrapper);
     }
@@ -257,7 +258,9 @@ export class Highlighter {
             badgeLink.innerHTML = `${getIcon('checkCircle', 11)} <span>Свободен</span>`;
         } else if (record.state === 'assigned_us') {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--us';
-            badgeLink.innerHTML = `${getIcon('check', 11)} <span>Наш клиент</span>`;
+            const tillLabel = shortTill ? ` до ${shortTill}` : '';
+            const normacsTag = record.rawText.toLowerCase().includes('normacs') ? ' (Норма)' : '';
+            badgeLink.innerHTML = `${getIcon('check', 11)} <span>Наш клиент${normacsTag}${tillLabel}</span>`;
         } else if (record.state === 'not_found') {
             badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--not-found';
             badgeLink.innerHTML = `${getIcon('info', 11)} <span>Не найден</span>`;

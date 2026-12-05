@@ -17,6 +17,8 @@ export class QuickPanel {
 
     private allowedStatuses: string[] = [];
 
+    private currentAnchor: HTMLElement | null = null;
+
     constructor(
         private onStatusSelect: (leadId: string | null, clientName: string, status: ClientStatus) => void
     ) {}
@@ -42,38 +44,20 @@ export class QuickPanel {
         this.hide();
         this.allowedStatuses = allowedStatuses;
 
+        this.currentAnchor = anchor;
         this.currentLeadId = leadId;
         this.currentClientName = clientName;
         this.currentStatus = currentStatus;
         this.coldGroupOpen = false;
 
         this.element = this.render();
-
-        const rect = anchor.getBoundingClientRect();
-        const scrollX = window.pageXOffset || document.documentElement.scrollLeft;
-        const scrollY = window.pageYOffset || document.documentElement.scrollTop;
-
-        const panelWidth = 290;
-        let leftPosition = rect.right + scrollX + 10;
-
-        if (rect.right + panelWidth > window.innerWidth) {
-            leftPosition = rect.left + scrollX - panelWidth - 10;
-        }
-
         this.element.style.position = 'absolute';
-        this.element.style.left = `${leftPosition}px`;
-        this.element.style.top = `${rect.top + scrollY}px`;
+        this.element.style.visibility = 'hidden';
 
         document.body.appendChild(this.element);
-    }
 
-    hideWithDelay(): void {
-        if (this.hideTimeout) clearTimeout(this.hideTimeout);
-        this.hideTimeout = setTimeout(() => {
-            if (!this.element?.matches(':hover')) {
-                this.hide();
-            }
-        }, PANEL_HIDE_DELAY);
+        this.adjustPosition(anchor);
+        this.element.style.visibility = 'visible';
     }
 
     hide(): void {
@@ -83,9 +67,45 @@ export class QuickPanel {
         }
         this.element?.remove();
         this.element = null;
+        this.currentAnchor = null;
         this.currentLeadId = null;
         this.currentClientName = null;
         this.currentStatus = null;
+    }
+
+    private adjustPosition(anchor: HTMLElement): void {
+        if (!this.element) return;
+        this.currentAnchor = anchor;
+
+        const rect = anchor.getBoundingClientRect();
+        const panelRect = this.element.getBoundingClientRect();
+        const scrollX = window.pageXOffset || document.documentElement.scrollLeft;
+        const scrollY = window.pageYOffset || document.documentElement.scrollTop;
+        const margin = 10;
+
+        let left = rect.right + scrollX + margin;
+        if (rect.right + panelRect.width + margin > window.innerWidth) {
+            left = rect.left + scrollX - panelRect.width - margin;
+        }
+        left = Math.max(scrollX + 8, Math.min(left, scrollX + window.innerWidth - panelRect.width - 8));
+
+        let top = rect.top + scrollY;
+        if (rect.top + panelRect.height + margin > window.innerHeight) {
+            top = scrollY + window.innerHeight - panelRect.height - margin;
+        }
+        top = Math.max(scrollY + 8, top);
+
+        this.element.style.left = `${left}px`;
+        this.element.style.top = `${top}px`;
+    }
+
+    hideWithDelay(): void {
+        if (this.hideTimeout) clearTimeout(this.hideTimeout);
+        this.hideTimeout = setTimeout(() => {
+            if (!this.element?.matches(':hover')) {
+                this.hide();
+            }
+        }, PANEL_HIDE_DELAY);
     }
 
     // ====RENDER===============================================
@@ -210,11 +230,11 @@ export class QuickPanel {
             button.style.borderColor = config.color;
             button.style.display = 'flex';
             button.style.alignItems = 'center';
-            button.style.gap = '6px';
+            button.style.gap = '4px';
             button.style.textAlign = 'left';
             button.style.width = '100%';
 
-            button.innerHTML = `${getStatusIconBox(config, 18, 11)} <span>${config.label}</span>`;
+            button.innerHTML = `${getStatusIconBox(config, 15, 10)} <span>${config.label}</span>`;
 
             if (status === this.currentStatus) {
                 button.classList.add('quick-panel__button--current');
@@ -235,6 +255,9 @@ export class QuickPanel {
             this.coldGroupOpen = !this.coldGroupOpen;
             items.style.display = this.coldGroupOpen ? 'flex' : 'none';
             updateHeader();
+            if (this.currentAnchor) {
+                this.adjustPosition(this.currentAnchor);
+            }
         });
 
         items.style.display = this.coldGroupOpen ? 'flex' : 'none';
