@@ -434,6 +434,7 @@ class OptionsApp {
             let stopList = 0;
             let other = 0;
             let us = 0;
+            let notFound = 0;
             let unchecked = 0;
 
             uniqueInns.forEach((inn) => {
@@ -443,6 +444,7 @@ class OptionsApp {
                 else if (rec.state === 'stop_list') stopList++;
                 else if (rec.state === 'assigned_us') us++;
                 else if (rec.state === 'assigned_other') other++;
+                else if (rec.state === 'not_found') notFound++;
             });
 
             const items = [
@@ -450,6 +452,7 @@ class OptionsApp {
                 { label: 'В стоп-листе', count: stopList, color: '#d97706' },
                 { label: 'Заняты конкурентами', count: other, color: '#dc2626' },
                 { label: 'Наши закреплённые', count: us, color: '#2563eb' },
+                { label: 'Не найдены', count: notFound, color: '#9ca3af' },
                 { label: 'Не проверены', count: unchecked, color: '#6b7280' }
             ].filter((item) => item.count > 0);
 

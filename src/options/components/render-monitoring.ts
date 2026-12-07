@@ -60,11 +60,16 @@ export async function renderMonitoring(
         byInn.set(inn, entry);
     }
 
+    const oneDayMs = 24 * 60 * 60 * 1000;
+
     const rows: CompanyMonitoringRow[] = Array.from(byInn.entries()).map(([inn, info]) => {
         const record = registry[inn] || null;
+        const checkedAgeMs = record ? Date.now() - new Date(record.checkedAt).getTime() : Infinity;
         const isDue =
             !record ||
-            (record.state !== 'assigned_us' && Boolean(record.till && kodeksStorage.isTillExpired(record.till)));
+            (record.state !== 'assigned_us' &&
+                Boolean(record.till && kodeksStorage.isTillExpired(record.till)) &&
+                checkedAgeMs >= oneDayMs);
         const daysLeft = record?.till ? kodeksStorage.getDaysUntilTill(record.till) : null;
 
         return {
