@@ -291,23 +291,27 @@ class OptionsApp {
             }
             container.style.height = 'auto';
 
-            const activeCols = STATUS_ORDER.filter(
+            const activeStatuses = STATUS_ORDER.filter(
                 (st) => allowedStatuses.includes(st) && clients.some((c) => c.status === st)
             );
 
-            const matrix = new Map<string, Map<ClientStatus, number>>();
-            const rowTotals = new Map<string, number>();
+            const matrix = new Map<ClientStatus, Map<string, number>>();
+            const rowTotals = new Map<ClientStatus, number>();
+            const colTotals = new Map<string, number>();
 
             clients.forEach((c) => {
                 if (!allowedStatuses.includes(c.status)) return;
                 const funnel = (c.directionAndFunnel || 'Не указана').split(':')[0].trim();
-                if (!matrix.has(funnel)) matrix.set(funnel, new Map());
-                const row = matrix.get(funnel)!;
-                row.set(c.status, (row.get(c.status) || 0) + 1);
-                rowTotals.set(funnel, (rowTotals.get(funnel) || 0) + 1);
+
+                if (!matrix.has(c.status)) matrix.set(c.status, new Map());
+                const row = matrix.get(c.status)!;
+                row.set(funnel, (row.get(funnel) || 0) + 1);
+
+                rowTotals.set(c.status, (rowTotals.get(c.status) || 0) + 1);
+                colTotals.set(funnel, (colTotals.get(funnel) || 0) + 1);
             });
 
-            const sortedFunnels = Array.from(rowTotals.entries())
+            const sortedFunnels = Array.from(colTotals.entries())
                 .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'))
                 .map(([name]) => name);
 
@@ -318,40 +322,33 @@ class OptionsApp {
                 });
             });
 
-            const colTotals = new Map<ClientStatus, number>();
-            activeCols.forEach((st) => {
-                const sum = clients.filter((c) => c.status === st).length;
-                colTotals.set(st, sum);
-            });
-
-            const headerCells = activeCols
-                .map((st) => {
-                    const cfg = this.statusConfig[st];
-                    return `<th><div class="heatmap-th-status" title="${cfg.fullLabel}">${getStatusIconBox(cfg, 20, 12)}<span>${cfg.label}</span></div></th>`;
-                })
+            const headerCells = sortedFunnels
+                .map((funnel) => `<th>${this.escapeAttr(funnel)}</th>`)
                 .join('');
 
-            const bodyRows = sortedFunnels
-                .map((funnel) => {
-                    const row = matrix.get(funnel)!;
-                    const cells = activeCols
-                        .map((st) => {
-                            const count = row.get(st) || 0;
+            const bodyRows = activeStatuses
+                .map((st) => {
+                    const cfg = this.statusConfig[st];
+                    const row = matrix.get(st) || new Map<string, number>();
+                    const cells = sortedFunnels
+                        .map((funnel) => {
+                            const count = row.get(funnel) || 0;
                             if (count === 0) {
                                 return `<td class="heatmap-cell heatmap-cell--zero">0</td>`;
                             }
                             const alpha = (0.14 + (count / maxVal) * 0.62).toFixed(2);
-                            const bg = hexToRgba(this.statusConfig[st].color, Number(alpha));
-                            return `<td class="heatmap-cell heatmap-cell--clickable" data-hm-funnel="${this.escapeAttr(funnel)}" data-hm-status="${st}" style="background-color: ${bg};" title="${funnel} → ${this.statusConfig[st].label}: ${count} (нажмите для фильтрации таблицы)">${count}</td>`;
+                            const bg = hexToRgba(cfg.color, Number(alpha));
+                            return `<td class="heatmap-cell heatmap-cell--clickable" data-hm-funnel="${this.escapeAttr(funnel)}" data-hm-status="${st}" style="background-color: ${bg};" title="${cfg.label} → ${funnel}: ${count} (нажмите для фильтрации таблицы)">${count}</td>`;
                         })
                         .join('');
 
-                    return `<tr><td>${this.escapeAttr(funnel)}</td>${cells}<td class="heatmap-total-col">${rowTotals.get(funnel) || 0}</td></tr>`;
+                    const statusCell = `<div class="heatmap-row-status" title="${cfg.fullLabel}">${getStatusIconBox(cfg, 18, 11)}<span>${cfg.label}</span></div>`;
+                    return `<tr><td>${statusCell}</td>${cells}<td class="heatmap-total-col">${rowTotals.get(st) || 0}</td></tr>`;
                 })
                 .join('');
 
-            const footerCells = activeCols
-                .map((st) => `<td>${colTotals.get(st) || 0}</td>`)
+            const footerCells = sortedFunnels
+                .map((funnel) => `<td>${colTotals.get(funnel) || 0}</td>`)
                 .join('');
 
             container.innerHTML = `
@@ -359,7 +356,7 @@ class OptionsApp {
                     <table class="heatmap-table">
                         <thead>
                             <tr>
-                                <th>Воронка</th>
+                                <th>Статус</th>
                                 ${headerCells}
                                 <th class="heatmap-total-col">Всего</th>
                             </tr>
@@ -386,6 +383,7 @@ class OptionsApp {
             });
             return;
         }
+
         container.innerHTML = '<canvas id="statsChart"></canvas>';
         const canvas = document.getElementById('statsChart') as HTMLCanvasElement;
 

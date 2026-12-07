@@ -1926,14 +1926,10 @@ body.theme-dark .feature-onboarding-title svg {
     z-index: 3;
 }
 
-.heatmap-th-status {
+.heatmap-row-status {
     display: inline-flex;
-    flex-direction: column;
     align-items: center;
-    gap: 4px;
-    min-width: 52px;
-    max-width: 78px;
-    line-height: 1.15;
+    gap: 8px;
 }
 
 .heatmap-cell {
