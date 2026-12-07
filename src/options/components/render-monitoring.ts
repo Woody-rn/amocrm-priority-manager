@@ -102,28 +102,28 @@ export async function renderMonitoring(
 
     container.innerHTML = `
         <div class="options-card options-card--wide" style="margin-bottom: 20px;">
-            <div class="chart-header" style="margin-bottom: 12px;">
+            <div class="monitoring-header">
                 <div>
                     <h2 style="margin: 0 0 4px;">Мониторинг закрепления в системе Кодекс (ТЭ)</h2>
                     <span class="settings-card-hint">
                         Проверяются все компании с ИНН (по любым воронкам). Закреплённые компании пропускаются до даты окончания (till).
                     </span>
                 </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                    <label class="checkbox-label" style="margin-right: 6px;">
+                <div class="monitoring-header__actions">
+                    <label class="checkbox-label" style="margin-right: 4px; font-size: 13px;">
                         <input type="checkbox" id="kodeksAutoSyncCheckbox" ${settings.kodeksAutoSyncEnabled ? 'checked' : ''}>
-                        <span>Автопроверка 1 раз в день</span>
+                        <span>Автопроверка раз в день</span>
                     </label>
-                    <button type="button" id="kodeksExportExcelBtn" class="btn">
-                        ${getIcon('download', 14)} Экспорт в Excel
+                    <button type="button" id="kodeksExportExcelBtn" class="btn btn-small">
+                        ${getIcon('download', 14)} Excel
                     </button>
-                    <a href="${KODEKS_CONFIG.baseUrl}/monitoring" target="_blank" rel="noopener noreferrer" class="btn">
-                        ${getIcon('externalLink', 14)} Открыть портал Кодекс
+                    <a href="${KODEKS_CONFIG.baseUrl}/monitoring" target="_blank" rel="noopener noreferrer" class="btn btn-small">
+                        ${getIcon('externalLink', 14)} Портал Кодекс
                     </a>
-                    <button type="button" id="kodeksRecheckFilteredBtn" class="btn" title="Принудительно перепроверить компании, выбранные текущим фильтром">
+                    <button type="button" id="kodeksRecheckFilteredBtn" class="btn btn-small" title="Принудительно перепроверить компании, выбранные текущим фильтром">
                         ${getIcon('reset', 14)} Перепроверить фильтр
                     </button>
-                    <button type="button" id="kodeksRunDueBtn" class="btn btn-primary">
+                    <button type="button" id="kodeksRunDueBtn" class="btn btn-small btn-primary">
                         ${getIcon('statusRenewal', 14)} Проверить (${dueCount})
                     </button>
                 </div>
@@ -134,19 +134,39 @@ export async function renderMonitoring(
                 <button type="button" id="kodeksStopBtn" class="btn btn-small btn-danger">Остановить</button>
             </div>
 
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;" id="kodeksFilterPills">
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'all' ? 'active' : ''}" data-kfilter="all">Все с ИНН (${rows.length})</button>
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'soon_free' ? 'active' : ''}" data-kfilter="soon_free" style="border-color: #f59e0b;">🔥 Скоро освободятся (${soonFreeCount})</button>
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'our_expiring' ? 'active' : ''}" data-kfilter="our_expiring" style="border-color: #3b82f6;">⏳ Истекает наша бронь (${ourExpiringCount})</button>
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'free' ? 'active' : ''}" data-kfilter="free">Свободны (${freeCount})</button>
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'due' ? 'active' : ''}" data-kfilter="due">К проверке (${dueCount})</button>
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'stop_list' ? 'active' : ''}" data-kfilter="stop_list">В стоп-листе (${stopListCount})</button>
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'assigned_other' ? 'active' : ''}" data-kfilter="assigned_other">Заняты конкурентами (${otherCount})</button>
-                <button type="button" class="btn btn-small chart-btn ${currentFilter === 'assigned_us' ? 'active' : ''}" data-kfilter="assigned_us">Наши закреплённые (${usCount})</button>
-            </div>
+            <div class="monitoring-toolbar">
+                <div class="monitoring-pills" id="kodeksFilterPills">
+                    <button type="button" class="k-pill ${currentFilter === 'all' ? 'active' : ''}" data-kfilter="all">
+                        Все <span class="k-pill__count">${rows.length}</span>
+                    </button>
+                    <button type="button" class="k-pill k-pill--radar-warn ${currentFilter === 'soon_free' ? 'active' : ''}" data-kfilter="soon_free">
+                        🔥 Скоро освободятся <span class="k-pill__count">${soonFreeCount}</span>
+                    </button>
+                    <button type="button" class="k-pill k-pill--radar-info ${currentFilter === 'our_expiring' ? 'active' : ''}" data-kfilter="our_expiring">
+                        ⏳ Истекает бронь <span class="k-pill__count">${ourExpiringCount}</span>
+                    </button>
+                    <span class="monitoring-pill-divider"></span>
+                    <button type="button" class="k-pill ${currentFilter === 'free' ? 'active' : ''}" data-kfilter="free">
+                        Свободны <span class="k-pill__count">${freeCount}</span>
+                    </button>
+                    <button type="button" class="k-pill ${currentFilter === 'due' ? 'active' : ''}" data-kfilter="due">
+                        К проверке <span class="k-pill__count">${dueCount}</span>
+                    </button>
+                    <button type="button" class="k-pill ${currentFilter === 'stop_list' ? 'active' : ''}" data-kfilter="stop_list">
+                        Стоп-лист <span class="k-pill__count">${stopListCount}</span>
+                    </button>
+                    <button type="button" class="k-pill ${currentFilter === 'assigned_other' ? 'active' : ''}" data-kfilter="assigned_other">
+                        Конкуренты <span class="k-pill__count">${otherCount}</span>
+                    </button>
+                    <button type="button" class="k-pill ${currentFilter === 'assigned_us' ? 'active' : ''}" data-kfilter="assigned_us">
+                        Наши <span class="k-pill__count">${usCount}</span>
+                    </button>
+                </div>
 
-            <div class="table-controls">
-                <input type="text" id="kodeksSearchInput" class="table-search" placeholder="Поиск по компании, ИНН или дилеру...">
+                <div class="monitoring-search-wrap">
+                    <span class="monitoring-search-wrap__icon">${getIcon('search', 14)}</span>
+                    <input type="text" id="kodeksSearchInput" class="monitoring-search-wrap__input" placeholder="Поиск по компании, ИНН или дилеру...">
+                </div>
             </div>
 
             <div class="table-wrapper">
@@ -168,6 +188,7 @@ export async function renderMonitoring(
             </div>
         </div>
     `;
+
     const tbody = container.querySelector('#kodeksTableBody') as HTMLElement;
     const baseUrl = (settings.baseUrl || '').replace(/\/+$/, '');
 
@@ -217,19 +238,19 @@ export async function renderMonitoring(
                     })
                     .join('');
 
-                let statusHtml = `<span style="color: var(--text-light, #888);">Не проверялось</span>`;
+                let statusHtml = `<span class="k-status-pill k-status-pill--muted">Не проверялось</span>`;
                 if (r.record) {
                     if (r.record.state === 'free') {
-                        statusHtml = `<span style="color: #16a34a; font-weight: 600;">✅ Свободна</span>`;
+                        statusHtml = `<span class="k-status-pill k-status-pill--free">✅ Свободна</span>`;
                     } else if (r.record.state === 'assigned_us') {
-                        statusHtml = `<span style="color: #2563eb; font-weight: 600;">🛡️ Закреплена за нами</span>`;
+                        statusHtml = `<span class="k-status-pill k-status-pill--us">🛡️ Наша бронь</span>`;
                     } else if (r.record.state === 'not_found') {
-                        statusHtml = `<span style="color: #6b7280;">Не найдена</span>`;
+                        statusHtml = `<span class="k-status-pill k-status-pill--muted">Не найдена</span>`;
                     } else if (r.record.state === 'stop_list') {
-                        statusHtml = `<span style="color: #d97706; font-weight: 600;">⏳ В стоп-листе</span>`;
+                        statusHtml = `<span class="k-status-pill k-status-pill--stop">⏳ Стоп-лист</span>`;
                     } else {
                         const isNormacs = r.record.rawText.toLowerCase().includes('normacs');
-                        statusHtml = `<span style="color: #dc2626; font-weight: 600;">🔒 Занята${isNormacs ? ' (NormaCS)' : ''}</span>`;
+                        statusHtml = `<span class="k-status-pill k-status-pill--other">🔒 Занята${isNormacs ? ' (Норма)' : ''}</span>`;
                     }
                 }
 
