@@ -22,20 +22,51 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0 4px;
+    padding: 2px 4px;
+    gap: 8px;
 }
 
 .popup-header h1 {
-    font-size: 14px;
+    font-size: 13.5px;
     margin: 0;
     color: var(--text-main, #333);
     font-weight: 700;
+    white-space: nowrap;
+}
+
+.popup-header__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
 }
 
 .popup-version {
     font-size: 11px;
     color: var(--text-muted, #888);
     font-family: monospace;
+}
+
+.popup-header-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--border-color, #ddd);
+    background: var(--bg-card, #fff);
+    color: var(--text-muted, #555);
+    font-size: 11px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.popup-header-help:hover {
+    border-color: var(--primary-color, #2196f3);
+    color: var(--primary-color, #2196f3);
+    background: var(--bg-hover, #f0f4f8);
 }
 
 /* ====SECTIONS=============================================== */

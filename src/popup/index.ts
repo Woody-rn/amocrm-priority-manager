@@ -175,6 +175,11 @@ class PopupApp {
             window.close();
         });
 
+        document.getElementById('openMonitoringBtn')?.addEventListener('click', () => {
+            void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#monitoring') });
+            window.close();
+        });
+
         document.getElementById('openSettingsBtn')?.addEventListener('click', () => {
             void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#settings') });
             window.close();

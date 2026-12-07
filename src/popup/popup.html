@@ -11,7 +11,12 @@
 <div class="popup-container">
     <header class="popup-header">
         <h1>AMO CRM Priority Manager</h1>
-        <span class="popup-version" id="popupVersion">v...</span>
+        <div class="popup-header__meta">
+            <span class="popup-version" id="popupVersion">v...</span>
+            <button id="helpBtn" type="button" class="popup-header-help" title="Открыть справку и описание функций">
+                <span data-icon="info" data-icon-size="12"></span> Справка
+            </button>
+        </div>
     </header>
 
     <section class="popup-section">
@@ -19,11 +24,11 @@
             <button id="openAnalyticsBtn" class="popup-btn" style="gap: 5px;">
                 <span data-icon="analytics" data-icon-size="14"></span> Аналитика
             </button>
+            <button id="openMonitoringBtn" class="popup-btn" style="gap: 5px;">
+                <span data-icon="search" data-icon-size="14"></span> Мониторинг
+            </button>
             <button id="openSettingsBtn" class="popup-btn" style="gap: 5px;">
                 <span data-icon="settings" data-icon-size="14"></span> Настройки
-            </button>
-            <button id="helpBtn" class="popup-btn" style="gap: 5px;">
-                <span data-icon="info" data-icon-size="14"></span> Справка
             </button>
         </div>
     </section>
