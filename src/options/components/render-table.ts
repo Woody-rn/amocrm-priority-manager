@@ -3,7 +3,7 @@ import { STATUS_CONFIG, STATUS_ORDER } from '../../shared/statuses';
 import { STORAGE_KEYS } from '../../shared/constants';
 import { StorageService } from '../../shared/storage';
 import { SettingsService } from '../../shared/settings';
-import { StatusConfigService, mergeStatusConfig } from '../../shared/status-config.service';
+import { mergeStatusConfig, StatusConfigService } from '../../shared/status-config.service';
 import { getIcon, getStatusBadge, getStatusIconBox } from '../../shared/icons';
 import { exportToExcel } from '../../shared/utils/excel-export';
 
@@ -38,13 +38,11 @@ function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>
         { key: 'directionAndFunnel', label: 'Воронка', visible: true, sortable: true },
 
         // Компания
-        { key: 'companyUrl', label: 'Компания', visible: true, sortable: false },
         { key: 'originalCompanyName', label: 'Название компании', visible: true, sortable: true },
         { key: 'parserCompanyName', label: 'Компания (парс.)', visible: false, sortable: true },
         { key: 'originalCompanyINN', label: 'ИНН', visible: true, sortable: true },
 
-        // Ссылки и ИИ
-        { key: 'leadUrl', label: 'Сделка', visible: true, sortable: false },
+        // ИИ-анализ
         {
             key: 'aiScore',
             label: 'Оценка ИИ',
@@ -85,6 +83,13 @@ function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>
 }
 
 let activeColumns: TableColumn[] = createColumns(() => STATUS_CONFIG);
+
+function resolveEntityUrl(baseUrl: string, rawPath: string): string {
+    if (rawPath.startsWith('http')) return rawPath;
+    const cleanBase = baseUrl.replace(/\/+$/, '');
+    const cleanPath = rawPath.replace(/^\/+/, '');
+    return cleanBase ? `${cleanBase}/${cleanPath}` : `/${cleanPath}`;
+}
 
 // ====RENDER=================================================
 
@@ -234,8 +239,8 @@ export function renderTable(
 
     const groups = [
         { title: 'Основные', keys: ['name', 'status', 'directionAndFunnel'] },
-        { title: 'Компания', keys: ['companyUrl', 'parserCompanyName', 'originalCompanyName', 'originalCompanyINN'] },
-        { title: 'Ссылки и ИИ', keys: ['leadUrl', 'aiScore', 'aiRecommendedStatus', 'description'] },
+        { title: 'Компания', keys: ['originalCompanyName', 'parserCompanyName', 'originalCompanyINN'] },
+        { title: 'ИИ-анализ', keys: ['aiScore', 'aiRecommendedStatus', 'description'] },
         { title: 'Служебные', keys: ['leadId', 'createdAt', 'updatedAt'] }
     ];
 
@@ -386,9 +391,7 @@ export function renderTable(
         buildFilterOptions();
         updateTable();
     };
-
     const renderTableBody = () => {
-
         table.innerHTML = '';
 
         const visibleCols = activeColumns.filter((c) => c.visible);
@@ -399,6 +402,9 @@ export function renderTable(
         visibleCols.forEach((col) => {
             const th = document.createElement('th');
             th.textContent = col.label;
+            if (col.key === 'description') {
+                th.classList.add('table-col-description');
+            }
             if (col.sortable) {
                 th.style.cursor = 'pointer';
                 th.addEventListener('click', () => {
@@ -423,34 +429,45 @@ export function renderTable(
         const tbody = document.createElement('tbody');
         filteredClients.forEach((client) => {
             const row = document.createElement('tr');
+            row.title = 'Зажмите левую кнопку мыши на строке (1.2 сек.), чтобы удалить сделку из базы';
+
             visibleCols.forEach((col) => {
                 const td = document.createElement('td');
 
-                if (col.key === 'leadUrl' && client.leadUrl) {
-                    const a = document.createElement('a');
-                    const cleanBase = baseUrl.replace(/\/+$/, '');
-                    const cleanPath = client.leadUrl.replace(/^\/+/, '');
-                    a.href = client.leadUrl.startsWith('http') ? client.leadUrl : `${cleanBase}/${cleanPath}`;
-                    a.target = '_blank';
-                    a.innerHTML = getIcon('link', 15);
-                    a.title = 'Открыть сделку';
-                    a.className = 'table-link-icon';
-                    td.appendChild(a);
-                } else if (col.key === 'companyUrl' && client.companyUrl) {
-                    const a = document.createElement('a');
-                    const cleanBase = baseUrl.replace(/\/+$/, '');
-                    const cleanPath = client.companyUrl.replace(/^\/+/, '');
-                    a.href = client.companyUrl.startsWith('http') ? client.companyUrl : `${cleanBase}/${cleanPath}`;
-                    a.target = '_blank';
-                    a.innerHTML = getIcon('building', 15);
-                    a.title = 'Открыть компанию';
-                    a.className = 'table-link-icon';
-                    td.appendChild(a);
-                } else if (col.key === 'name') {
-                    td.textContent = client.isInactive ? `${client.name} [неактивна]` : client.name;
+                if (col.key === 'name') {
+                    const labelText = client.isInactive ? `${client.name} [неактивна]` : client.name;
+                    if (client.leadUrl) {
+                        const a = document.createElement('a');
+                        a.href = resolveEntityUrl(baseUrl, client.leadUrl);
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        a.textContent = labelText;
+                        a.title = 'Открыть сделку в amoCRM';
+                        a.className = 'table-entity-link';
+                        td.appendChild(a);
+                    } else {
+                        td.textContent = labelText;
+                    }
                     if (client.isInactive) {
                         td.style.opacity = '0.65';
                     }
+                } else if (col.key === 'originalCompanyName') {
+                    const compName = client.originalCompanyName || '';
+                    if (compName && client.companyUrl) {
+                        const a = document.createElement('a');
+                        a.href = resolveEntityUrl(baseUrl, client.companyUrl);
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        a.textContent = compName;
+                        a.title = 'Открыть карточку компании в amoCRM';
+                        a.className = 'table-entity-link';
+                        td.appendChild(a);
+                    } else {
+                        td.textContent = compName;
+                    }
+                } else if (col.key === 'description') {
+                    td.className = 'table-col-description';
+                    td.textContent = client.description || '';
                 } else if (col.formatter) {
                     const result = col.formatter(client);
                     if (result instanceof HTMLElement) {
@@ -464,6 +481,54 @@ export function renderTable(
                 }
                 row.appendChild(td);
             });
+
+            // Удержание левой кнопки мыши для удаления строки (1.2 сек.)
+            let isHolding = false;
+            let holdTimeout: ReturnType<typeof setTimeout> | null = null;
+            let startX = 0;
+            let startY = 0;
+
+            const cancelHold = () => {
+                if (!isHolding) return;
+                isHolding = false;
+                row.classList.remove('is-deleting');
+                if (holdTimeout) {
+                    clearTimeout(holdTimeout);
+                    holdTimeout = null;
+                }
+            };
+
+            row.addEventListener('mousedown', (e: MouseEvent) => {
+                const target = e.target as HTMLElement;
+                if (e.button !== 0 || target.closest('a, button, input, select')) {
+                    return;
+                }
+
+                isHolding = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                row.classList.add('is-deleting');
+
+                holdTimeout = setTimeout(() => {
+                    if (isHolding) {
+                        isHolding = false;
+                        row.classList.remove('is-deleting');
+                        void storage.deleteClient(client.id);
+                    }
+                }, 1200);
+            });
+
+            row.addEventListener('mousemove', (e: MouseEvent) => {
+                if (!isHolding) return;
+                const distance = Math.hypot(e.clientX - startX, e.clientY - startY);
+                if (distance > 10) {
+                    cancelHold();
+                }
+            });
+
+            row.addEventListener('mouseup', cancelHold);
+            row.addEventListener('mouseleave', cancelHold);
+
             tbody.appendChild(row);
         });
         table.appendChild(tbody);
@@ -480,48 +545,53 @@ export function renderTable(
 
         exportToExcel(
             filteredClients,
-            visibleCols.map((col) => ({
-                header: col.label,
-                width: col.key === 'originalCompanyINN' || col.key === 'leadId' ? 16 : undefined,
-                value: (client) => {
-                    if (col.key === 'leadUrl' && client.leadUrl) {
-                        const cleanBase = baseUrl.replace(/\/+$/, '');
-                        const cleanPath = client.leadUrl.replace(/^\/+/, '');
-                        return client.leadUrl.startsWith('http') ? client.leadUrl : `${cleanBase}/${cleanPath}`;
-                    }
-                    if (col.key === 'companyUrl' && client.companyUrl) {
-                        const cleanBase = baseUrl.replace(/\/+$/, '');
-                        const cleanPath = client.companyUrl.replace(/^\/+/, '');
-                        return client.companyUrl.startsWith('http') ? client.companyUrl : `${cleanBase}/${cleanPath}`;
-                    }
-                    if (col.key === 'status') {
-                        const cfg = currentStatusConfig[client.status];
-                        return cfg ? cfg.label : client.status;
-                    }
-                    if (col.key === 'aiRecommendedStatus') {
-                        if (!client.aiRecommendedStatus) return '';
-                        const cfg = currentStatusConfig[client.aiRecommendedStatus];
-                        return cfg ? cfg.label : client.aiRecommendedStatus;
-                    }
-                    if (col.key === 'name') {
-                        return client.isInactive ? `${client.name} [неактивна]` : client.name;
-                    }
-                    if (col.key === 'aiScore') {
-                        return client.aiScore ?? '';
-                    }
-                    if (col.formatter) {
-                        const res = col.formatter(client);
-                        if (typeof res === 'string') {
-                            return res.replace(/<[^>]*>/g, '').trim();
+            [
+                ...visibleCols.map((col) => ({
+                    header: col.label,
+                    width:
+                        col.key === 'originalCompanyINN' || col.key === 'leadId'
+                            ? 16
+                            : col.key === 'description'
+                                ? 50
+                                : undefined,
+                    value: (client: Client) => {
+                        if (col.key === 'status') {
+                            const cfg = currentStatusConfig[client.status];
+                            return cfg ? cfg.label : client.status;
                         }
-                        if (res instanceof HTMLElement) {
-                            return res.textContent || '';
+                        if (col.key === 'aiRecommendedStatus') {
+                            if (!client.aiRecommendedStatus) return '';
+                            const cfg = currentStatusConfig[client.aiRecommendedStatus];
+                            return cfg ? cfg.label : client.aiRecommendedStatus;
                         }
+                        if (col.key === 'name') {
+                            return client.isInactive ? `${client.name} [неактивна]` : client.name;
+                        }
+                        if (col.key === 'aiScore') {
+                            return client.aiScore ?? '';
+                        }
+                        if (col.formatter) {
+                            const res = col.formatter(client);
+                            if (typeof res === 'string') {
+                                return res.replace(/<[^>]*>/g, '').trim();
+                            }
+                            if (res instanceof HTMLElement) {
+                                return res.textContent || '';
+                            }
+                        }
+                        const v = client[col.key as keyof Client];
+                        return v == null ? '' : String(v);
                     }
-                    const v = client[col.key as keyof Client];
-                    return v == null ? '' : String(v);
+                })),
+                {
+                    header: 'Ссылка на сделку',
+                    value: (client: Client) => (client.leadUrl ? resolveEntityUrl(baseUrl, client.leadUrl) : '')
+                },
+                {
+                    header: 'Ссылка на компанию',
+                    value: (client: Client) => (client.companyUrl ? resolveEntityUrl(baseUrl, client.companyUrl) : '')
                 }
-            })),
+            ],
             'Аналитика сделок',
             'amo-analytics'
         );

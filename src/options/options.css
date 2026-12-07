@@ -2252,3 +2252,58 @@ body.theme-dark .k-pill--radar-info {
     color: var(--text-muted, #6b7280);
     border: 1px solid var(--border-color, #e5e7eb);
 }
+
+/* ====TABLE ENTITY LINKS & WIDE DESCRIPTION================== */
+.table-entity-link {
+    color: var(--primary-color, #2196f3);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.15s ease;
+}
+
+.table-entity-link:hover {
+    text-decoration: underline;
+    color: color-mix(in srgb, var(--primary-color, #2196f3) 80%, #000);
+}
+
+.table-col-description {
+    min-width: 320px;
+    max-width: 480px;
+    white-space: normal;
+    line-height: 1.4;
+}
+/* ====TABLE ROW HOLD-TO-DELETE=============================== */
+.data-table tbody tr.is-deleting {
+    position: relative;
+    background: linear-gradient(
+            90deg,
+            rgba(244, 67, 54, 0.22) 0%,
+            rgba(244, 67, 54, 0.22) 100%
+    );
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    animation: tableRowDeleteFill 1.2s linear forwards;
+}
+
+.data-table tbody tr.is-deleting td:first-child::after {
+    content: 'УДАЛЕНИЕ...';
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #d32f2f;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    vertical-align: middle;
+}
+
+@keyframes tableRowDeleteFill {
+    from {
+        background-size: 0% 100%;
+    }
+    to {
+        background-size: 100% 100%;
+    }
+}
