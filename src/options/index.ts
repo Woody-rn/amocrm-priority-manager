@@ -1,18 +1,9 @@
 import { Chart } from 'chart.js/auto';
 import { StorageService } from '../shared/storage';
-import {
-    SettingsService,
-    DEFAULT_AI_SYSTEM_PROMPT,
-    type Theme,
-    type AiProviderType
-} from '../shared/settings';
+import { type AiProviderType, DEFAULT_AI_SYSTEM_PROMPT, SettingsService, type Theme } from '../shared/settings';
 import { AI_PRESETS } from '../shared/ai/presets';
 import { STATUS_ORDER } from '../shared/statuses';
-import {
-    StatusConfigService,
-    mergeStatusConfig,
-    type CustomStatusColors
-} from '../shared/status-config.service';
+import { type CustomStatusColors, mergeStatusConfig, StatusConfigService } from '../shared/status-config.service';
 import { applyTheme } from '../shared/utils/theme';
 import type { ChangelogData, Client, ClientStatus, StatusConfig } from '../shared/types';
 import { renderFeatures } from './components/render-features';
@@ -21,12 +12,12 @@ import { renderHistory } from './components/render-history';
 import { renderStatusProfile } from './components/render-status-profile';
 import { YandexDiskStorage } from '../shared/cloud/YandexDiskStorage';
 import { DiagnosticsService } from '../shared/diagnostics';
-import { loadTableSettings, renderTable, applyTableFilters } from './components/render-table';
+import { applyTableFilters, loadTableSettings, renderTable } from './components/render-table';
 import { getIcon, getStatusIconBox, injectDataIcons } from '../shared/icons';
 import { hexToRgba } from '../shared/utils/color-math';
 
 import { STORAGE_KEYS } from '../shared/constants';
-import { renderMonitoring, type MonitoringFilter } from './components/render-monitoring';
+import { type MonitoringFilter, renderMonitoring } from './components/render-monitoring';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
 
 
@@ -383,7 +374,6 @@ class OptionsApp {
             });
             return;
         }
-
         container.innerHTML = '<canvas id="statsChart"></canvas>';
         const canvas = document.getElementById('statsChart') as HTMLCanvasElement;
 
@@ -405,21 +395,33 @@ class OptionsApp {
                 colors.push(config.color);
             });
         } else if (type === 'funnel') {
-            const funnelCounts: Record<string, number> = {};
+            const funnelStageCounts: Record<string, number> = {};
             clients.forEach((c) => {
                 if (!allowedStatuses.includes(c.status)) return;
 
-                const funnel = (c.directionAndFunnel || 'Не указана').split(':')[0].trim();
-                funnelCounts[funnel] = (funnelCounts[funnel] || 0) + 1;
+                const fullLabel = (c.directionAndFunnel || 'Не указана').trim();
+                funnelStageCounts[fullLabel] = (funnelStageCounts[fullLabel] || 0) + 1;
             });
 
-            const sortedFunnels = Object.entries(funnelCounts).sort(
+            const sortedEntries = Object.entries(funnelStageCounts).sort(
                 (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru')
             );
 
-            labels = sortedFunnels.map(([name]) => name);
-            data = sortedFunnels.map(([, count]) => count);
-            colors = sortedFunnels.map(() => (isDark ? '#64b5f6' : '#2196f3'));
+            const palette = ['#2196f3', '#10b981', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899', '#6366f1'];
+            const funnelColorMap = new Map<string, string>();
+
+            sortedEntries.forEach(([fullLabel, count]) => {
+                const lastColon = fullLabel.lastIndexOf(':');
+                const funnelName = lastColon !== -1 ? fullLabel.slice(0, lastColon).trim() : fullLabel;
+
+                if (!funnelColorMap.has(funnelName)) {
+                    funnelColorMap.set(funnelName, palette[funnelColorMap.size % palette.length]);
+                }
+
+                labels.push(fullLabel);
+                data.push(count);
+                colors.push(funnelColorMap.get(funnelName)!);
+            });
         } else if (type === 'kodeks') {
             const registry = await this.kodeksStorage.getRegistry();
             const uniqueInns = new Set(
@@ -462,7 +464,7 @@ class OptionsApp {
             return;
         }
 
-        const dynamicHeight = Math.max(240, labels.length * 36 + 60);
+        const dynamicHeight = Math.max(200, labels.length * 25 + 45);
         container.style.height = `${dynamicHeight}px`;
 
         this.chart = new Chart<'bar', number[], string>(canvas, {
@@ -514,7 +516,6 @@ class OptionsApp {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
     }
-
 
     private renderFeaturesAndHistory(): void {
         const featuresContainer = document.getElementById('featuresContainer');
