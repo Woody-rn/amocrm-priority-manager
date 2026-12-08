@@ -374,6 +374,132 @@ class OptionsApp {
             });
             return;
         }
+        if (type === 'kodeks') {
+            if (this.chart) {
+                this.chart.destroy();
+                this.chart = null;
+            }
+            container.style.height = 'auto';
+
+            const registry = await this.kodeksStorage.getRegistry();
+
+            type KodeksMatrixState =
+                | 'free'
+                | 'stop_list'
+                | 'assigned_other'
+                | 'assigned_us'
+                | 'not_found'
+                | 'unchecked';
+
+            const stateDefs: Array<{ key: KodeksMatrixState; label: string; color: string }> = [
+                { key: 'free', label: '✅ Свободны', color: '#16a34a' },
+                { key: 'stop_list', label: '⏳ В стоп-листе', color: '#d97706' },
+                { key: 'assigned_other', label: '🔒 Заняты конкурентами', color: '#dc2626' },
+                { key: 'assigned_us', label: '🛡️ Наши закреплённые', color: '#2563eb' },
+                { key: 'not_found', label: 'Не найдены', color: '#9ca3af' },
+                { key: 'unchecked', label: 'Не проверены', color: '#6b7280' }
+            ];
+
+            const matrix = new Map<KodeksMatrixState, Map<string, number>>();
+            const rowTotals = new Map<KodeksMatrixState, number>();
+            const colTotals = new Map<string, number>();
+            let totalWithInn = 0;
+
+            clients.forEach((c) => {
+                if (!allowedStatuses.includes(c.status)) return;
+                const inn = c.originalCompanyINN?.trim();
+                if (!inn || !/^\d{10,12}$/.test(inn)) return;
+
+                const funnel = (c.directionAndFunnel || 'Не указана').split(':')[0].trim();
+                const rec = registry[inn];
+                const state: KodeksMatrixState = !rec ? 'unchecked' : rec.state;
+
+                if (!matrix.has(state)) matrix.set(state, new Map());
+                const row = matrix.get(state)!;
+                row.set(funnel, (row.get(funnel) || 0) + 1);
+
+                rowTotals.set(state, (rowTotals.get(state) || 0) + 1);
+                colTotals.set(funnel, (colTotals.get(funnel) || 0) + 1);
+                totalWithInn += 1;
+            });
+
+            if (totalWithInn === 0) {
+                container.style.height = '240px';
+                container.innerHTML = `<p style="text-align: center; color: ${tickColor}; padding-top: 90px;">Нет сделок с ИНН для отображения</p>`;
+                return;
+            }
+
+            const sortedFunnels = Array.from(colTotals.entries())
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'))
+                .map(([name]) => name);
+
+            let maxVal = 1;
+            matrix.forEach((row) => {
+                row.forEach((val) => {
+                    if (val > maxVal) maxVal = val;
+                });
+            });
+
+            const activeStateDefs = stateDefs.filter((s) => (rowTotals.get(s.key) || 0) > 0);
+
+            const headerCells = sortedFunnels
+                .map((funnel) => `<th>${this.escapeAttr(funnel)}</th>`)
+                .join('');
+
+            const bodyRows = activeStateDefs
+                .map((st) => {
+                    const row = matrix.get(st.key) || new Map<string, number>();
+                    const cells = sortedFunnels
+                        .map((funnel) => {
+                            const count = row.get(funnel) || 0;
+                            if (count === 0) {
+                                return `<td class="heatmap-cell heatmap-cell--zero">0</td>`;
+                            }
+                            const alpha = (0.14 + (count / maxVal) * 0.62).toFixed(2);
+                            const bg = hexToRgba(st.color, Number(alpha));
+                            return `<td class="heatmap-cell heatmap-cell--clickable" data-khm-funnel="${this.escapeAttr(funnel)}" style="background-color: ${bg};" title="${st.label} → ${funnel}: ${count} сделок (нажмите для фильтрации таблицы по воронке)">${count}</td>`;
+                        })
+                        .join('');
+
+                    return `<tr><td><strong>${st.label}</strong></td>${cells}<td class="heatmap-total-col">${rowTotals.get(st.key) || 0}</td></tr>`;
+                })
+                .join('');
+
+            const footerCells = sortedFunnels
+                .map((funnel) => `<td>${colTotals.get(funnel) || 0}</td>`)
+                .join('');
+
+            container.innerHTML = `
+                <div class="heatmap-wrapper">
+                    <table class="heatmap-table">
+                        <thead>
+                            <tr>
+                                <th>Статус Кодекс (сделки с ИНН)</th>
+                                ${headerCells}
+                                <th class="heatmap-total-col">Всего</th>
+                            </tr>
+                        </thead>
+                        <tbody>${bodyRows}</tbody>
+                        <tfoot>
+                            <tr class="heatmap-total-row">
+                                <td>Итого с ИНН</td>
+                                ${footerCells}
+                                <td>${totalWithInn}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+
+            container.querySelectorAll<HTMLElement>('.heatmap-cell--clickable').forEach((cell) => {
+                cell.addEventListener('click', () => {
+                    const f = cell.dataset.khmFunnel || '';
+                    applyTableFilters(f, '');
+                    document.getElementById('tableCard')?.scrollIntoView({ behavior: 'smooth' });
+                });
+            });
+            return;
+        }
         container.innerHTML = '<canvas id="statsChart"></canvas>';
         const canvas = document.getElementById('statsChart') as HTMLCanvasElement;
 
@@ -422,43 +548,6 @@ class OptionsApp {
                 data.push(count);
                 colors.push(funnelColorMap.get(funnelName)!);
             });
-        } else if (type === 'kodeks') {
-            const registry = await this.kodeksStorage.getRegistry();
-            const uniqueInns = new Set(
-                clients
-                    .map((c) => c.originalCompanyINN?.trim())
-                    .filter((inn): inn is string => Boolean(inn && /^\d{10,12}$/.test(inn)))
-            );
-
-            let free = 0;
-            let stopList = 0;
-            let other = 0;
-            let us = 0;
-            let notFound = 0;
-            let unchecked = 0;
-
-            uniqueInns.forEach((inn) => {
-                const rec = registry[inn];
-                if (!rec) unchecked++;
-                else if (rec.state === 'free') free++;
-                else if (rec.state === 'stop_list') stopList++;
-                else if (rec.state === 'assigned_us') us++;
-                else if (rec.state === 'assigned_other') other++;
-                else if (rec.state === 'not_found') notFound++;
-            });
-
-            const items = [
-                { label: 'Свободны', count: free, color: '#16a34a' },
-                { label: 'В стоп-листе', count: stopList, color: '#d97706' },
-                { label: 'Заняты конкурентами', count: other, color: '#dc2626' },
-                { label: 'Наши закреплённые', count: us, color: '#2563eb' },
-                { label: 'Не найдены', count: notFound, color: '#9ca3af' },
-                { label: 'Не проверены', count: unchecked, color: '#6b7280' }
-            ].filter((item) => item.count > 0);
-
-            labels = items.map((i) => i.label);
-            data = items.map((i) => i.count);
-            colors = items.map((i) => i.color);
         }
 
         if (data.length === 0) {
