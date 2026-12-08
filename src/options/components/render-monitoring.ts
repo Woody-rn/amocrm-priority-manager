@@ -16,6 +16,8 @@ export type MonitoringFilter =
     | 'assigned_other'
     | 'assigned_us';
 
+type MonitoringSortKey = 'companyName' | 'inn' | 'deals' | 'state' | 'partnerName' | 'till' | 'checkedAt';
+
 interface CompanyMonitoringRow {
     inn: string;
     companyName: string;
@@ -32,6 +34,19 @@ const kodeksStorage = new KodeksStorageService();
 let monitoringStorageListener:
     | ((changes: Record<string, chrome.storage.StorageChange>, namespace: string) => void)
     | null = null;
+
+function parseTillTimestamp(till: string | null | undefined): number | null {
+    if (!till) return null;
+    const clean = till.trim();
+    const ruMatch = clean.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    if (ruMatch) {
+        const [, dd, mm, yyyy] = ruMatch;
+        const ms = new Date(`${yyyy}-${mm}-${dd}T23:59:59`).getTime();
+        return Number.isNaN(ms) ? null : ms;
+    }
+    const ms = new Date(clean).getTime();
+    return Number.isNaN(ms) ? null : ms;
+}
 
 export async function renderMonitoring(
     container: HTMLElement,
@@ -60,16 +75,19 @@ export async function renderMonitoring(
         byInn.set(inn, entry);
     }
 
-    const oneDayMs = 24 * 60 * 60 * 1000;
+    const now = new Date();
+    const startOfTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
     const rows: CompanyMonitoringRow[] = Array.from(byInn.entries()).map(([inn, info]) => {
         const record = registry[inn] || null;
-        const checkedAgeMs = record ? Date.now() - new Date(record.checkedAt).getTime() : Infinity;
+        const checkedMs = record ? new Date(record.checkedAt).getTime() : 0;
+        const isCheckedToday = checkedMs >= startOfTodayMs;
+
         const isDue =
             !record ||
             (record.state !== 'assigned_us' &&
                 Boolean(record.till && kodeksStorage.isTillExpired(record.till)) &&
-                checkedAgeMs >= oneDayMs);
+                !isCheckedToday);
         const daysLeft = record?.till ? kodeksStorage.getDaysUntilTill(record.till) : null;
 
         return {
@@ -104,7 +122,9 @@ export async function renderMonitoring(
 
     let currentFilter: MonitoringFilter = initialFilter || 'all';
     let searchQuery = '';
-
+    let sortKey: MonitoringSortKey | null =
+        currentFilter === 'soon_free' || currentFilter === 'our_expiring' ? 'till' : null;
+    let sortAsc = true;
     container.innerHTML = `
         <div class="options-card options-card--wide" style="margin-bottom: 20px;">
             <div class="monitoring-header">
@@ -178,13 +198,13 @@ export async function renderMonitoring(
                 <table class="data-table monitoring-table">
                     <thead>
                         <tr>
-                            <th>Компания</th>
-                            <th>ИНН</th>
-                            <th>Сделки в amoCRM</th>
-                            <th>Статус ТЭ (Кодекс)</th>
-                            <th>Дилер</th>
-                            <th>Действует до</th>
-                            <th>Проверено</th>
+                            <th data-ksort="companyName" data-label="Компания" style="cursor: pointer; user-select: none;">Компания</th>
+                            <th data-ksort="inn" data-label="ИНН" style="cursor: pointer; user-select: none;">ИНН</th>
+                            <th data-ksort="deals" data-label="Сделки в amoCRM" style="cursor: pointer; user-select: none;">Сделки в amoCRM</th>
+                            <th data-ksort="state" data-label="Статус ТЭ (Кодекс)" style="cursor: pointer; user-select: none;">Статус ТЭ (Кодекс)</th>
+                            <th data-ksort="partnerName" data-label="Дилер" style="cursor: pointer; user-select: none;">Дилер</th>
+                            <th data-ksort="till" data-label="Действует до" style="cursor: pointer; user-select: none;">Действует до</th>
+                            <th data-ksort="checkedAt" data-label="Проверено" style="cursor: pointer; user-select: none;">Проверено</th>
                             <th>Действия</th>
                         </tr>
                     </thead>
@@ -193,9 +213,34 @@ export async function renderMonitoring(
             </div>
         </div>
     `;
-
     const tbody = container.querySelector('#kodeksTableBody') as HTMLElement;
     const baseUrl = (settings.baseUrl || '').replace(/\/+$/, '');
+
+    const updateSortHeaders = () => {
+        container.querySelectorAll<HTMLTableCellElement>('th[data-ksort]').forEach((th) => {
+            const key = th.dataset.ksort as MonitoringSortKey;
+            const baseLabel = th.dataset.label || th.textContent || '';
+            th.textContent = sortKey === key ? `${baseLabel} ${sortAsc ? '▲' : '▼'}` : baseLabel;
+        });
+    };
+
+    const getStateSortRank = (r: CompanyMonitoringRow): number => {
+        if (!r.record) return 99;
+        switch (r.record.state) {
+            case 'free':
+                return 1;
+            case 'assigned_us':
+                return 2;
+            case 'stop_list':
+                return 3;
+            case 'assigned_other':
+                return 4;
+            case 'not_found':
+                return 5;
+            default:
+                return 90;
+        }
+    };
 
     const getFilteredRows = () => {
         const q = searchQuery.toLowerCase().trim();
@@ -218,14 +263,55 @@ export async function renderMonitoring(
             return true;
         });
 
-        if (currentFilter === 'soon_free' || currentFilter === 'our_expiring') {
-            list.sort((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999));
+        if (sortKey !== null) {
+            const dir = sortAsc ? 1 : -1;
+            list.sort((a, b) => {
+                switch (sortKey) {
+                    case 'companyName':
+                        return dir * a.companyName.localeCompare(b.companyName, 'ru');
+                    case 'inn':
+                        return dir * a.inn.localeCompare(b.inn);
+                    case 'deals': {
+                        const aName = a.deals[0]?.name || '';
+                        const bName = b.deals[0]?.name || '';
+                        return dir * aName.localeCompare(bName, 'ru');
+                    }
+                    case 'state':
+                        return dir * (getStateSortRank(a) - getStateSortRank(b));
+                    case 'partnerName': {
+                        const aPartner = a.record?.partnerName || '';
+                        const bPartner = b.record?.partnerName || '';
+                        if (!aPartner && !bPartner) return 0;
+                        if (!aPartner) return 1;
+                        if (!bPartner) return -1;
+                        return dir * aPartner.localeCompare(bPartner, 'ru');
+                    }
+                    case 'till': {
+                        const aMs = parseTillTimestamp(a.record?.till);
+                        const bMs = parseTillTimestamp(b.record?.till);
+                        if (aMs === null && bMs === null) return 0;
+                        if (aMs === null) return 1;
+                        if (bMs === null) return -1;
+                        return dir * (aMs - bMs);
+                    }
+                    case 'checkedAt': {
+                        const aMs = a.record ? new Date(a.record.checkedAt).getTime() : null;
+                        const bMs = b.record ? new Date(b.record.checkedAt).getTime() : null;
+                        if (aMs === null && bMs === null) return 0;
+                        if (aMs === null) return 1;
+                        if (bMs === null) return -1;
+                        return dir * (aMs - bMs);
+                    }
+                    default:
+                        return 0;
+                }
+            });
         }
 
         return list;
     };
-
     const renderRows = () => {
+        updateSortHeaders();
         const filtered = getFilteredRows();
 
         if (filtered.length === 0) {
@@ -268,14 +354,14 @@ export async function renderMonitoring(
                 }
 
                 return `
-                    <tr>
-                        <td><strong>${escapeHtml(r.companyName)}</strong></td>
-                        <td style="font-family: monospace;">${r.inn}</td>
-                        <td>${dealsLinks}</td>
-                        <td>${statusHtml}</td>
-                        <td>${escapeHtml(r.record?.partnerName || '—')}</td>
-                        <td>${tillHtml}</td>
-                        <td style="font-size: 12px; white-space: nowrap;">${
+                <tr>
+                    <td><strong>${escapeHtml(r.companyName)}</strong></td>
+                    <td style="font-family: monospace;">${r.inn}</td>
+                    <td>${dealsLinks}</td>
+                    <td>${statusHtml}</td>
+                    <td>${escapeHtml(r.record?.partnerName || '—')}</td>
+                    <td>${tillHtml}</td>
+                    <td style="font-size: 12px; white-space: nowrap;">${
                     r.record
                         ? new Date(r.record.checkedAt).toLocaleString('ru-RU', {
                             day: '2-digit',
@@ -286,24 +372,27 @@ export async function renderMonitoring(
                         })
                         : '—'
                 }</td>
-                        <td style="white-space: nowrap;">
-                            <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-small" title="Открыть в Кодексе">
-                                ${getIcon('externalLink', 12)}
-                            </a>
-                            <button type="button" class="btn btn-small kodeks-single-recheck" data-inn="${r.inn}" title="Перепроверить ИНН">
-                                ${getIcon('reset', 12)}
-                            </button>
-                        </td>
-                    </tr>
-                `;
+                    <td style="white-space: nowrap;">
+                        <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-small" title="Открыть в Кодексе">
+                            ${getIcon('externalLink', 12)}
+                        </a>
+                        <button type="button" class="btn btn-small kodeks-single-recheck" data-inn="${r.inn}" title="Перепроверить ИНН">
+                            ${getIcon('reset', 12)}
+                        </button>
+                    </td>
+                </tr>
+            `;
             })
             .join('');
 
         tbody.querySelectorAll('.kodeks-single-recheck').forEach((btn) => {
             btn.addEventListener('click', async () => {
-                const inn = (btn as HTMLButtonElement).dataset.inn;
+                const btnEl = btn as HTMLButtonElement;
+                const inn = btnEl.dataset.inn;
                 if (!inn) return;
-                (btn as HTMLButtonElement).disabled = true;
+
+                btnEl.disabled = true;
+                btnEl.classList.add('is-loading');
 
                 const res = (await chrome.runtime.sendMessage({
                     action: 'kodeksCheckInn',
@@ -322,7 +411,21 @@ export async function renderMonitoring(
         });
     };
 
+    container.querySelectorAll<HTMLTableCellElement>('th[data-ksort]').forEach((th) => {
+        th.addEventListener('click', () => {
+            const key = th.dataset.ksort as MonitoringSortKey;
+            if (sortKey === key) {
+                sortAsc = !sortAsc;
+            } else {
+                sortKey = key;
+                sortAsc = true;
+            }
+            renderRows();
+        });
+    });
+
     renderRows();
+
     container.querySelector('#kodeksExportExcelBtn')?.addEventListener('click', () => {
         const list = getFilteredRows();
         if (list.length === 0) {
@@ -371,6 +474,10 @@ export async function renderMonitoring(
     container.querySelectorAll('[data-kfilter]').forEach((btn) => {
         btn.addEventListener('click', () => {
             currentFilter = ((btn as HTMLElement).dataset.kfilter as MonitoringFilter) || 'all';
+            if (currentFilter === 'soon_free' || currentFilter === 'our_expiring') {
+                sortKey = 'till';
+                sortAsc = true;
+            }
             container.querySelectorAll('[data-kfilter]').forEach((b) => b.classList.toggle('active', b === btn));
             renderRows();
         });
@@ -455,12 +562,12 @@ export async function renderMonitoring(
         }
         await chrome.runtime.sendMessage({ action: 'kodeksStartBatch', inns: filteredInns, silent: false });
     });
-}
 
-function escapeHtml(str: string): string {
-    return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function escapeHtml(str: string): string {
+        return str
+            .replace(/&/g, '&')
+            .replace(/</g, '<')
+            .replace(/>/g, '>')
+            .replace(/"/g, '"');
+    }
 }

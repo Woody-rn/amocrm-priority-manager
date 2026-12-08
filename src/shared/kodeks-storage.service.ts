@@ -1,5 +1,5 @@
 import type { Client, KodeksCheckResult, KodeksRegistryMap } from './types';
-import { STORAGE_KEYS, KODEKS_CONFIG } from './constants';
+import { STORAGE_KEYS } from './constants';
 
 export class KodeksStorageService {
     private storage = chrome.storage.local;
@@ -116,8 +116,8 @@ export class KodeksStorageService {
 
     /**
      * Возвращает список уникальных ИНН для ежедневной автопроверки:
-     * 1) только компании, у которых есть сделки в целевых воронках (Норма / Техэксперт / Кодекс);
-     * 2) исключает ИНН с действующей (неистёкшей) датой till.
+     * 1) все активные компании с ИНН (по любым воронкам);
+     * 2) исключает ИНН с действующей (неистёкшей) датой till и уже проверенные сегодня.
      */
     collectInnsForDailySync(
         clients: Client[],
@@ -132,6 +132,8 @@ export class KodeksStorageService {
             eligibleInns.add(inn);
         }
 
+        const now = new Date();
+        const startOfTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
         const result: string[] = [];
         for (const inn of eligibleInns) {
@@ -147,8 +149,8 @@ export class KodeksStorageService {
                 continue;
             }
 
-            const ageMs = Date.now() - new Date(existing.checkedAt).getTime();
-            if (ageMs < KODEKS_CONFIG.autoSyncIntervalMs - 4 * 60 * 60 * 1000) {
+            const checkedMs = new Date(existing.checkedAt).getTime();
+            if (checkedMs >= startOfTodayMs) {
                 continue;
             }
 
