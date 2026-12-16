@@ -7,6 +7,8 @@ const CALL_TRANSCRIBE_PROMPT = `Прослушай запись телефонн
 Сформируй короткий, аккуратный итог на русском языке для вставки в примечание amoCRM. 
 Только напиши саму суть общения, например Иван - и тут суть разговора от лица кто отвечал на звонок`;
 
+let lastUsedGoogleTabId: number | null = null;
+
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
     const bytes = new Uint8Array(buffer);
     const chunkSize = 0x8000;
@@ -15,6 +17,33 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
         binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
     }
     return btoa(binary);
+}
+
+async function waitTabLoaded(tabId: number, timeoutMs = 15_000): Promise<void> {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.status === 'complete' && !tab.discarded) {
+        await new Promise((r) => setTimeout(r, 400));
+        return;
+    }
+
+    await new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+            chrome.tabs.onUpdated.removeListener(listener);
+            resolve();
+        }, timeoutMs);
+
+        const listener = (updatedId: number, info: chrome.tabs.TabChangeInfo) => {
+            if (updatedId === tabId && info.status === 'complete') {
+                clearTimeout(timer);
+                chrome.tabs.onUpdated.removeListener(listener);
+                resolve();
+            }
+        };
+
+        chrome.tabs.onUpdated.addListener(listener);
+    });
+
+    await new Promise((r) => setTimeout(r, 600));
 }
 
 export async function handleTranscribeCallRecord(
@@ -43,14 +72,25 @@ export async function handleTranscribeCallRecord(
     const withWww = 'https://' + 'www.' + 'google.com' + '/*';
     const withoutWww = 'https://' + 'google.com' + '/*';
     const tabs = await chrome.tabs.query({ url: [withWww, withoutWww] });
-
     const targetTab = tabs.find((t) => typeof t.id === 'number');
     if (!targetTab || targetTab.id === undefined) {
         return {
             success: false,
-            error: 'Откройте вкладку https://google.com с активным AI Mode и повторите.'
+            error: 'Откройте вкладку поиска Google с активным AI Mode и повторите.'
         };
     }
+
+    await chrome.tabs.update(targetTab.id, { autoDiscardable: false }).catch(() => {});
+
+    if (
+        lastUsedGoogleTabId === targetTab.id ||
+        targetTab.discarded ||
+        targetTab.status !== 'complete'
+    ) {
+        await chrome.tabs.reload(targetTab.id);
+        await waitTabLoaded(targetTab.id);
+    }
+    lastUsedGoogleTabId = targetTab.id;
 
     const callIdMatch = recordUrl.match(/[?&]id=([^&]+)/);
     const safeId = callIdMatch
@@ -58,20 +98,34 @@ export async function handleTranscribeCallRecord(
         : String(Date.now());
     const filename = `amo_call_${safeId}.mp3`;
 
+    const payload = {
+        action: 'googleTranscribeAudio',
+        base64,
+        mimeType: contentType.startsWith('audio/') ? contentType : 'audio/mpeg',
+        filename,
+        prompt: CALL_TRANSCRIBE_PROMPT
+    };
+
     try {
-        const res = (await chrome.tabs.sendMessage(targetTab.id, {
-            action: 'googleTranscribeAudio',
-            base64,
-            mimeType: contentType.startsWith('audio/') ? contentType : 'audio/mpeg',
-            filename,
-            prompt: CALL_TRANSCRIBE_PROMPT
-        })) as { success: boolean; text?: string; error?: string } | undefined;
+        const res = (await chrome.tabs.sendMessage(targetTab.id, payload)) as
+            | { success: boolean; text?: string; error?: string }
+            | undefined;
 
         return res || { success: false, error: 'Вкладка Google не ответила. Обновите её (F5).' };
     } catch {
-        return {
-            success: false,
-            error: 'Не удалось связаться со вкладкой Google. Обновите вкладку поиска (F5).'
-        };
+        await chrome.tabs.reload(targetTab.id);
+        await waitTabLoaded(targetTab.id);
+        try {
+            const retryRes = (await chrome.tabs.sendMessage(targetTab.id, payload)) as
+                | { success: boolean; text?: string; error?: string }
+                | undefined;
+
+            return retryRes || { success: false, error: 'Вкладка Google не ответила.' };
+        } catch {
+            return {
+                success: false,
+                error: 'Не удалось связаться со вкладкой Google. Обновите вкладку поиска (F5).'
+            };
+        }
     }
 }

@@ -15,19 +15,6 @@ function base64ToFile(base64: string, filename: string, mimeType: string): File 
     return new File([bytes], filename, { type: mimeType });
 }
 
-function findGoogleInput(): HTMLElement | null {
-    const candidates = Array.from(
-        document.querySelectorAll<HTMLElement>('textarea, [contenteditable="true"]')
-    ).filter((el) => {
-        const rect = el.getBoundingClientRect();
-        return rect.width > 40 && rect.height > 16;
-    });
-
-    if (candidates.length === 0) return null;
-    return candidates[candidates.length - 1];
-}
-
-
 function setInputText(el: HTMLElement, text: string): void {
     el.focus();
     if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
@@ -42,24 +29,41 @@ function setInputText(el: HTMLElement, text: string): void {
     }
 }
 
-function clickGoogleSend(inputEl: HTMLElement): boolean {
+
+function findGoogleInput(): HTMLElement | null {
+    const areas = Array.from(document.querySelectorAll<HTMLTextAreaElement>('textarea')).filter(
+        (el) => !el.disabled && !el.hidden && el.getAttribute('aria-hidden') !== 'true'
+    );
+
+    const labeled = areas.filter(
+        (el) => Boolean(el.placeholder?.trim() || el.getAttribute('aria-label')?.trim())
+    );
+    if (labeled.length > 0) {
+        return labeled[labeled.length - 1];
+    }
+
+    if (areas.length > 0) {
+        return areas[areas.length - 1];
+    }
+
+    const editables = Array.from(
+        document.querySelectorAll<HTMLElement>('[contenteditable="true"]')
+    ).filter((el) => el.getAttribute('aria-hidden') !== 'true');
+
+    return editables.length > 0 ? editables[editables.length - 1] : null;
+}
+
+function findActiveSendButton(inputEl: HTMLElement): HTMLButtonElement | null {
     let root: HTMLElement | null = inputEl.parentElement;
     for (let i = 0; i < 10 && root && root !== document.body; i++) {
-        const visibleButtons = Array.from(
-            root.querySelectorAll<HTMLButtonElement>('button:not([disabled])')
-        ).filter((btn) => {
-            const r = btn.getBoundingClientRect();
-            return r.width > 0 && r.height > 0;
-        });
-        if (visibleButtons.length >= 3) break;
+        if (root.querySelectorAll('button').length >= 3) break;
         root = root.parentElement;
     }
 
     const buttons = Array.from(
         (root || document.body).querySelectorAll<HTMLButtonElement>('button:not([disabled])')
     ).filter((btn) => {
-        const r = btn.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) return false;
+        if (btn.hidden || btn.getAttribute('aria-hidden') === 'true') return false;
         const label = (btn.getAttribute('aria-label') || btn.title || '').toLowerCase();
         if (
             label.includes('голос') ||
@@ -77,33 +81,82 @@ function clickGoogleSend(inputEl: HTMLElement): boolean {
         return true;
     });
 
-    const explicitSend = buttons.find((btn) => {
+    const explicitSendList = buttons.filter((btn) => {
         const label = (btn.getAttribute('aria-label') || btn.title || '').toLowerCase();
-        return label.includes('отправ') || label.includes('send') || label.includes('submit');
+        return (
+            label.includes('отправ') ||
+            label.includes('send') ||
+            label.includes('submit') ||
+            label.includes('задать') ||
+            label.includes('спросить')
+        );
     });
 
-    const targetBtn = explicitSend || buttons[buttons.length - 1];
-    console.log(
-        '[AMO Audio Bridge] send target:',
-        targetBtn?.getAttribute('aria-label') || targetBtn?.title || targetBtn?.outerHTML.slice(0, 80)
-    );
+    return explicitSendList[explicitSendList.length - 1] || buttons[buttons.length - 1] || null;
+}
 
-    if (targetBtn) {
-        targetBtn.click();
-        return true;
-    }
+function clickGoogleSend(
+    inputEl: HTMLElement,
+    filename: string,
+    isFinished: () => boolean
+): boolean {
+    let attempts = 0;
+    const maxAttempts = 6;
 
-    inputEl.focus();
-    inputEl.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true })
-    );
+    const tryClick = () => {
+        if (isFinished()) return;
+        attempts += 1;
+
+        const currentInput = findComposerInput(filename) || inputEl;
+        if (
+            attempts > 1 &&
+            currentInput instanceof HTMLTextAreaElement &&
+            currentInput.value.trim().length === 0
+        ) {
+            return;
+        }
+
+        const targetBtn = findActiveSendButton(currentInput);
+        console.log(
+            `[AMO Audio Bridge] попытка клика #${attempts}:`,
+            targetBtn?.getAttribute('aria-label') || targetBtn?.title || 'не найдена'
+        );
+
+        if (targetBtn) {
+            targetBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            targetBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            targetBtn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+            targetBtn.click();
+        }
+
+        if (attempts < maxAttempts && !isFinished()) {
+            setTimeout(tryClick, 450);
+        }
+    };
+
+    tryClick();
     return true;
 }
 
-
+function findComposerInput(filename?: string): HTMLElement | null {
+    if (filename) {
+        const chipNode = Array.from(document.querySelectorAll<HTMLElement>('span, div')).find(
+            (el) => el.childElementCount === 0 && el.textContent?.includes(filename)
+        );
+        let parent = chipNode?.parentElement || null;
+        for (let i = 0; i < 8 && parent && parent !== document.body; i++) {
+            const ta = parent.querySelector<HTMLTextAreaElement>('textarea:not([disabled])');
+            if (ta && !ta.hidden && ta.getAttribute('aria-hidden') !== 'true') {
+                return ta;
+            }
+            parent = parent.parentElement;
+        }
+    }
+    return findGoogleInput();
+}
 
 function extractTextFromFolif(rawHtml: string, prompt: string): string {
-    const cleaned = rawHtml.replace(/^\)\]\}'\s*/, '');
+    const cleaned = rawHtml.replace(/^\)]}'\s*/, '');
     const doc = new DOMParser().parseFromString(cleaned, 'text/html');
     doc.querySelectorAll('script, style, noscript, svg, template, button').forEach((n) =>
         n.remove()
@@ -193,20 +246,22 @@ function runAudioPrompt(
         const sendPromptNow = (reason: string) => {
             if (sent || finished) return;
             sent = true;
+            reportStage('Отправка промпта...');
 
             const liveInput = findGoogleInput() || inputEl;
-            console.log('[AMO Audio Bridge] отправляем промпт, причина:', reason, 'connected:', liveInput.isConnected);
+            console.log('[AMO Audio Bridge] отправляем промпт, причина:', reason);
             setInputText(liveInput, msg.prompt);
 
-            setTimeout(() => {
+            queueMicrotask(() => {
                 if (finished) return;
                 const activeInput = findGoogleInput() || liveInput;
                 if (activeInput instanceof HTMLTextAreaElement && !activeInput.value.trim()) {
                     setInputText(activeInput, msg.prompt);
                 }
-                const clicked = clickGoogleSend(activeInput);
+                const clicked = clickGoogleSend(activeInput, msg.filename, () => finished);
                 console.log('[AMO Audio Bridge] clickGoogleSend:', clicked);
-            }, 350);
+                reportStage('Ждём ответ...');
+            });
         };
 
         const totalTimer = setTimeout(() => {
@@ -267,6 +322,11 @@ function runAudioPrompt(
         );
         console.log('[AMO Audio Bridge] paste audio size:', audioFile.size, 'accepted:', !notCanceled);
     });
+
+    function reportStage(stage: string): void {
+        console.log('[AMO Audio Bridge]', stage);
+        void chrome.runtime.sendMessage({ action: 'transcribeProgress', stage }).catch(() => {});
+    }
 }
 
 chrome.runtime.onMessage.addListener((incoming, _sender, sendResponse) => {
