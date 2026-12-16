@@ -12,17 +12,17 @@
   },
   "permissions": [
     "storage",
-    "activeTab",
-    "tabs",
     "identity",
     "webNavigation"
   ],
   "host_permissions": [
     "https://*.amocrm.ru/*",
-    "http://*.amocrm.ru/*",
     "https://*.sberbank.ru/*",
     "https://*.giga.chat/*",
-    "https://*.kodeks.ru/*"
+    "https://*.kodeks.ru/*",
+    "https://sipuni.com/*",
+    "https://www.google.com/*",
+    "https://google.com/*"
   ],
   "action": {
     "default_popup": "popup/popup.html",
@@ -40,9 +40,20 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://*.amocrm.ru/*"],
+      "matches": ["https://*.amocrm.ru/*"],
       "js": ["content/index.js"],
       "css": ["content/content.css"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://www.google.com/*"],
+      "js": ["content/google-audio-interceptor.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.google.com/*"],
+      "js": ["content/google-audio-bridge.js"],
       "run_at": "document_end"
     }
   ],
@@ -56,7 +67,7 @@
         "shared/styles/common.css",
         "shared/styles/theme.css"
       ],
-      "matches": ["*://*.amocrm.ru/*"]
+      "matches": ["https://*.amocrm.ru/*"]
     }
   ]
 }

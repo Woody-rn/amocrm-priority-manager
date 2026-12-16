@@ -20,6 +20,7 @@ import { AmoApiService } from '../shared/amo-api.service';
 import { SyncToast } from './sync-toast';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
 import { KODEKS_CONFIG } from '../shared/constants';
+import { attachCallTranscribeButtons } from './call-transcriber';
 
 class ContentApp {
     private storage = new StorageService();
@@ -71,6 +72,7 @@ class ContentApp {
         await this.syncAppSettings();
         await this.createHandle();
         await this.refresh();
+        attachCallTranscribeButtons();
         void this.checkAndRunAutoSync();
         void this.checkAndRunKodeksDailySync();
         this.setupWindowMessageListener();
@@ -215,6 +217,8 @@ class ContentApp {
 
     private async refresh(): Promise<void> {
         const textarea = document.querySelector('textarea#person_n') as HTMLTextAreaElement | null;
+        attachCallTranscribeButtons();
+
         if (textarea) {
             const detailLeadId = extractLeadIdFromElement(textarea);
             this.aiPanel.setLeadId(detailLeadId);
@@ -358,6 +362,20 @@ class ContentApp {
         if (this.domObserver) this.domObserver.disconnect();
 
         this.domObserver = new MutationObserver((mutations) => {
+            const hasCallNotes = mutations.some((m) =>
+                Array.from(m.addedNodes).some((node) => {
+                    if (node.nodeType !== 1) return false;
+                    const el = node as HTMLElement;
+                    return (
+                        el.matches?.('.feed-note__call-content') ||
+                        Boolean(el.querySelector?.('.feed-note__call-content'))
+                    );
+                })
+            );
+            if (hasCallNotes) {
+                attachCallTranscribeButtons();
+            }
+
             if (this.isRefreshing) return;
             if (!this.extractor) return;
 
@@ -378,7 +396,7 @@ class ContentApp {
             }
         });
 
-        this.domObserver.observe(document.body, { childList: true, subtree: true })
+        this.domObserver.observe(document.body, { childList: true, subtree: true });
     }
 
     // ====EVENTS===============================================

@@ -657,3 +657,104 @@ body.theme-dark .priority-deal-count {
     transform: translateY(-50%) scale(1.18) !important;
     filter: brightness(0.95) !important;
 }
+/* ====CALL TRANSCRIBE BUTTON & MODAL========================= */
+.amo-call-transcribe-btn {
+    margin-left: 8px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid #e91e63;
+    background: #fce4ec;
+    color: #ad1457;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.amo-call-transcribe-btn:hover:not(:disabled) {
+    background: #f8bbd0;
+}
+
+.amo-call-transcribe-btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.amo-transcript-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.amo-transcript-dialog {
+    width: 100%;
+    max-width: 540px;
+    background: #ffffff;
+    color: #1e293b;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.amo-transcript-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.amo-transcript-close {
+    border: none;
+    background: transparent;
+    font-size: 16px;
+    cursor: pointer;
+    color: #64748b;
+}
+
+.amo-transcript-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    resize: vertical;
+}
+
+.amo-transcript-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.amo-transcript-copy,
+.amo-transcript-done {
+    padding: 7px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.amo-transcript-copy {
+    border: none;
+    background: #e91e63;
+    color: #fff;
+}
+
+.amo-transcript-done {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+}

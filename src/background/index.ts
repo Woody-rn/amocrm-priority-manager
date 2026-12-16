@@ -5,6 +5,11 @@ import {
     stopKodeksBatch,
     type KodeksCheckSingleMessage
 } from './handlers/kodeks.handler';
+import {
+    handleTranscribeCallRecord,
+    type TranscribeCallMessage
+} from './handlers/call-transcribe.handler';
+
 
 chrome.runtime.onMessage.addListener((incomingMessage, _sender, sendResponse) => {
     if (incomingMessage.action === 'openHelp') {
@@ -15,6 +20,14 @@ chrome.runtime.onMessage.addListener((incomingMessage, _sender, sendResponse) =>
 
     if (incomingMessage.action === 'aiChatCompletion') {
         void handleAiChatCompletion(incomingMessage as AiCompletionMessage)
+            .then((result) => sendResponse(result))
+            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
+        return true;
+    }
+
+    if (incomingMessage.action === 'transcribeCallRecord') {
+        const msg = incomingMessage as TranscribeCallMessage;
+        void handleTranscribeCallRecord(msg.recordUrl)
             .then((result) => sendResponse(result))
             .catch((err: Error) => sendResponse({ success: false, error: err.message }));
         return true;
