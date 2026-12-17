@@ -1959,6 +1959,32 @@ body.theme-dark .feature-onboarding-title svg {
     color: var(--text-main, #333);
 }
 
+.heatmap-total-col--bar {
+    position: relative;
+    min-width: 110px;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    overflow: hidden;
+    background: var(--bg-card, #ffffff) !important;
+}
+
+.heatmap-databar {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    pointer-events: none;
+    transition: width 0.25s ease;
+}
+
+.heatmap-total-val {
+    position: relative;
+    z-index: 1;
+}
+
+
 /* ====GROUPED FUNNEL STAGES================================== */
 .funnel-groups-grid {
     display: grid;

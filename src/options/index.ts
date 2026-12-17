@@ -15,11 +15,9 @@ import { DiagnosticsService } from '../shared/diagnostics';
 import { applyTableFilters, loadTableSettings, renderTable } from './components/render-table';
 import { getIcon, getStatusIconBox, injectDataIcons } from '../shared/icons';
 import { hexToRgba } from '../shared/utils/color-math';
-
 import { STORAGE_KEYS } from '../shared/constants';
 import { type MonitoringFilter, renderMonitoring } from './components/render-monitoring';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
-
 
 class OptionsApp {
     private storage = new StorageService();
@@ -27,9 +25,8 @@ class OptionsApp {
     private statusConfigService = new StatusConfigService();
     private cloudStorage = new YandexDiskStorage();
     private chart: Chart<'bar', number[], string> | null = null;
-    private currentChartType: 'heatmap' | 'status' | 'funnel' | 'kodeks' = 'heatmap';
+    private currentChartType: 'heatmap' | 'funnel' | 'kodeks' = 'heatmap';
     private diag = new DiagnosticsService('options');
-
     private kodeksStorage = new KodeksStorageService();
 
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
@@ -136,7 +133,7 @@ class OptionsApp {
         if (aiApiKeyInput) aiApiKeyInput.value = settings.aiApiKey || '';
 
         const aiBaseUrlInput = document.getElementById('aiBaseUrlInput') as HTMLInputElement;
-        if (aiBaseUrlInput) aiBaseUrlInput.value = settings.aiBaseUrl || 'https://api.giga.chat/v1';
+        if (aiBaseUrlInput) aiBaseUrlInput.value = settings.aiBaseUrl || 'https://giga.chat';
 
         const aiModelInput = document.getElementById('aiModelInput') as HTMLInputElement;
         if (aiModelInput) aiModelInput.value = settings.aiModel || 'GigaChat-3-Ultra';
@@ -144,9 +141,7 @@ class OptionsApp {
         const aiPromptInput = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement;
         if (aiPromptInput) aiPromptInput.value = settings.aiSystemPrompt || DEFAULT_AI_SYSTEM_PROMPT;
 
-
         this.diag.setEnabled(settings.diagnosticsEnabled);
-
         await this.renderProfileSettings();
     }
 
@@ -243,7 +238,7 @@ class OptionsApp {
     }
 
     private async renderChart(
-        type: 'heatmap' | 'status' | 'funnel' | 'kodeks' = this.currentChartType
+        type: 'heatmap' | 'funnel' | 'kodeks' = this.currentChartType
     ): Promise<void> {
         this.currentChartType = type;
 
@@ -313,6 +308,11 @@ class OptionsApp {
                 });
             });
 
+            const maxRowTotal = Math.max(
+                1,
+                ...activeStatuses.map((st) => rowTotals.get(st) || 0)
+            );
+
             const headerCells = sortedFunnels
                 .map((funnel) => `<th>${this.escapeAttr(funnel)}</th>`)
                 .join('');
@@ -333,8 +333,12 @@ class OptionsApp {
                         })
                         .join('');
 
+                    const totalCount = rowTotals.get(st) || 0;
+                    const barPct = Math.round((totalCount / maxRowTotal) * 100);
+                    const barBg = hexToRgba(cfg.color, 0.34);
+
                     const statusCell = `<div class="heatmap-row-status" title="${cfg.fullLabel}">${getStatusIconBox(cfg, 18, 11)}<span>${cfg.label}</span></div>`;
-                    return `<tr><td>${statusCell}</td>${cells}<td class="heatmap-total-col">${rowTotals.get(st) || 0}</td></tr>`;
+                    return `<tr><td>${statusCell}</td>${cells}<td class="heatmap-total-col heatmap-total-col--bar"><div class="heatmap-databar" style="width: calc(${barPct}% - 8px); background-color: ${barBg};"></div><span class="heatmap-total-val">${totalCount}</span></td></tr>`;
                 })
                 .join('');
 
@@ -441,6 +445,10 @@ class OptionsApp {
             });
 
             const activeStateDefs = stateDefs.filter((s) => (rowTotals.get(s.key) || 0) > 0);
+            const maxKodeksTotal = Math.max(
+                1,
+                ...activeStateDefs.map((st) => rowTotals.get(st.key) || 0)
+            );
 
             const headerCells = sortedFunnels
                 .map((funnel) => `<th>${this.escapeAttr(funnel)}</th>`)
@@ -461,7 +469,11 @@ class OptionsApp {
                         })
                         .join('');
 
-                    return `<tr><td><strong>${st.label}</strong></td>${cells}<td class="heatmap-total-col">${rowTotals.get(st.key) || 0}</td></tr>`;
+                    const totalCount = rowTotals.get(st.key) || 0;
+                    const barPct = Math.round((totalCount / maxKodeksTotal) * 100);
+                    const barBg = hexToRgba(st.color, 0.32);
+
+                    return `<tr><td><strong>${st.label}</strong></td>${cells}<td class="heatmap-total-col heatmap-total-col--bar"><div class="heatmap-databar" style="width: calc(${barPct}% - 8px); background-color: ${barBg};"></div><span class="heatmap-total-val">${totalCount}</span></td></tr>`;
                 })
                 .join('');
 
@@ -500,27 +512,17 @@ class OptionsApp {
             });
             return;
         }
+
         container.innerHTML = '<canvas id="statsChart"></canvas>';
         const canvas = document.getElementById('statsChart') as HTMLCanvasElement;
 
         if (this.chart) this.chart.destroy();
 
-        let labels: string[] = [];
-        let data: number[] = [];
-        let colors: string[] = [];
+        const labels: string[] = [];
+        const data: number[] = [];
+        const colors: string[] = [];
 
-        if (type === 'status') {
-            STATUS_ORDER.forEach((status) => {
-                if (!allowedStatuses.includes(status)) return;
-
-                const count = clients.filter((c) => c.status === status).length;
-                if (count === 0) return;
-                const config = this.statusConfig[status];
-                labels.push(config.label);
-                data.push(count);
-                colors.push(config.color);
-            });
-        } else if (type === 'funnel') {
+        if (type === 'funnel') {
             const funnelStageCounts: Record<string, number> = {};
             clients.forEach((c) => {
                 if (!allowedStatuses.includes(c.status)) return;
@@ -565,7 +567,7 @@ class OptionsApp {
                 labels: labels,
                 datasets: [
                     {
-                        label: type === 'status' ? 'Количество клиентов' : 'Количество сделок',
+                        label: 'Количество сделок',
                         data: data,
                         backgroundColor: colors,
                         borderColor: colors,
@@ -656,7 +658,6 @@ class OptionsApp {
             diagnosticsEnabled: diagCheckbox.checked,
             syncIntervalHours: Number(syncIntervalSelect?.value ?? 12)
         });
-
 
         this.diag.setEnabled(diagCheckbox.checked);
         await applyTheme();
@@ -933,7 +934,7 @@ class OptionsApp {
         });
         document.querySelectorAll('.chart-btn[data-chart]').forEach((btn) => {
             btn.addEventListener('click', (e) => {
-                const type = (e.currentTarget as HTMLElement).dataset.chart as 'heatmap' | 'status' | 'funnel' | 'kodeks';
+                const type = (e.currentTarget as HTMLElement).dataset.chart as 'heatmap' | 'funnel' | 'kodeks';
                 if (type) void this.renderChart(type);
             });
         });
@@ -1004,7 +1005,6 @@ class OptionsApp {
             await this.updateDbMaintenanceStats();
             alert(`Очищено устаревших записей Кодекса: ${removed}`);
         });
-
     }
 
     private async renderTableTab(): Promise<void> {
@@ -1075,7 +1075,6 @@ class OptionsApp {
     private autoResizePrompt(): void {
         const el = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement | null;
         if (!el || el.offsetParent === null) return;
-
         el.style.height = 'auto';
         el.style.height = `${Math.max(260, el.scrollHeight + 4)}px`;
     }
@@ -1095,11 +1094,7 @@ class OptionsApp {
         const kodeksCount = Object.keys(registry).length;
         const usedKb = (bytes / 1024).toFixed(1);
 
-        summaryEl.innerHTML = `
-         Всего сделок в базе: <strong>${clients.length}</strong> (активных: <strong>${activeCount}</strong>, неактивных: <strong>${inactiveCount}</strong>) ·
-         Проверено ИНН в Кодексе: <strong>${kodeksCount}</strong> ·
-         Занято памяти: <strong>${usedKb} КБ</strong> из 10 240 КБ
-     `;
+        summaryEl.innerHTML = `Всего сделок в базе: <strong>${clients.length}</strong> (активных: <strong>${activeCount}</strong>, неактивных: <strong>${inactiveCount}</strong>) · Проверено ИНН в Кодексе: <strong>${kodeksCount}</strong> · Занято памяти: <strong>${usedKb} КБ</strong> из 10 240 КБ`;
     }
 }
 
