@@ -65,8 +65,7 @@ function findActiveSendButton(inputEl: HTMLElement): HTMLButtonElement | null {
     ).filter((btn) => {
         if (btn.hidden || btn.getAttribute('aria-hidden') === 'true') return false;
         const label = (btn.getAttribute('aria-label') || btn.title || '').toLowerCase();
-        if (
-            label.includes('голос') ||
+        return !(label.includes('голос') ||
             label.includes('микрофон') ||
             label.includes('voice') ||
             label.includes('mic') ||
@@ -74,11 +73,8 @@ function findActiveSendButton(inputEl: HTMLElement): HTMLButtonElement | null {
             label.includes('загруз') ||
             label.includes('файл') ||
             label.includes('add') ||
-            label.includes('upload')
-        ) {
-            return false;
-        }
-        return true;
+            label.includes('upload'));
+
     });
 
     const explicitSendList = buttons.filter((btn) => {
@@ -204,8 +200,11 @@ function extractTextFromFolif(rawHtml: string, prompt: string): string {
     }
 
     text = text
-        .replace(/^Общее\s*\n+\s*\d+\s+файлов\s*\n*/i, '')
-        .replace(/\n*(Показать все\s*Свернуть|Скопировано в буфер обмена|Поделиться\s*\n+Хороший ответ|Ответы ИИ могут содержать ошибки|AI responses may include mistakes)[\s\S]*$/i, '')
+        .replace(/^(Общее|Shared)\s*\n+\s*\d+\s+(файлов|файла|файл|files?)\s*\n*/i, '')
+        .replace(
+            /\n*(Показать все\s*Свернуть|Show all\s*Show less|Скопировано в буфер обмена|Copied to clipboard|Поделиться\s*\n+Хороший ответ|Share\s*\n+Good response|Ответы ИИ могут содержать ошибки|AI responses may include mistakes)[\s\S]*$/i,
+            ''
+        )
         .replace(/\n{3,}/g, '\n\n')
         .trim();
 
