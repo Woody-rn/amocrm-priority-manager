@@ -27,11 +27,12 @@ chrome.runtime.onMessage.addListener((incomingMessage, _sender, sendResponse) =>
 
     if (incomingMessage.action === 'transcribeCallRecord') {
         const msg = incomingMessage as TranscribeCallMessage;
-        void handleTranscribeCallRecord(msg.recordUrl)
+        void handleTranscribeCallRecord(msg.recordUrl, _sender.tab?.id)
             .then((result) => sendResponse(result))
             .catch((err: Error) => sendResponse({ success: false, error: err.message }));
         return true;
     }
+
 
     if (incomingMessage.action === 'kodeksCheckInn') {
         const msg = incomingMessage as KodeksCheckSingleMessage;

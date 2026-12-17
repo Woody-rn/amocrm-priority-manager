@@ -330,6 +330,10 @@ function runAudioPrompt(
 }
 
 chrome.runtime.onMessage.addListener((incoming, _sender, sendResponse) => {
+    if (incoming?.action === 'googlePing') {
+        sendResponse({ alive: true, visible: document.visibilityState === 'visible' });
+        return false;
+    }
     if (incoming?.action !== 'googleTranscribeAudio') return false;
 
     void runAudioPrompt(incoming as TranscribeTabMessage)
@@ -337,3 +341,5 @@ chrome.runtime.onMessage.addListener((incoming, _sender, sendResponse) => {
         .catch((err: Error) => sendResponse({ success: false, error: err.message }));
     return true;
 });
+
+

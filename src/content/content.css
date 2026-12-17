@@ -659,102 +659,206 @@ body.theme-dark .priority-deal-count {
 }
 /* ====CALL TRANSCRIBE BUTTON & MODAL========================= */
 .amo-call-transcribe-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     margin-left: 8px;
-    padding: 1px 8px;
-    border-radius: 10px;
-    border: 1px solid #e91e63;
-    background: #fce4ec;
-    color: #ad1457;
-    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(124, 58, 237, 0.35);
+    background: linear-gradient(
+            120deg,
+            rgba(124, 58, 237, 0.1) 0%,
+            rgba(99, 102, 241, 0.15) 35%,
+            rgba(236, 72, 153, 0.12) 65%,
+            rgba(124, 58, 237, 0.1) 100%
+    );
+    background-size: 220% 220%;
+    animation: amoAiShimmerFlow 5s ease infinite;
+    color: #5b21b6;
+    font-family: inherit;
+    font-size: 11.5px;
     font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
     cursor: pointer;
     vertical-align: middle;
+    box-shadow: 0 1px 3px rgba(109, 40, 217, 0.1);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease, color 0.2s ease;
+}
+
+.amo-call-transcribe-btn::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 70%;
+    height: 100%;
+    background: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgba(255, 255, 255, 0.55) 50%,
+            transparent 100%
+    );
+    transform: skewX(-20deg);
+    pointer-events: none;
+}
+
+.amo-call-transcribe-btn:hover:not(:disabled)::after {
+    animation: amoAiGlareSweep 0.75s ease forwards;
+}
+
+@keyframes amoAiShimmerFlow {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+@keyframes amoAiGlareSweep {
+    0% {
+        left: -120%;
+    }
+    100% {
+        left: 160%;
+    }
+}
+
+.amo-call-transcribe-btn__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #7c3aed;
+    flex-shrink: 0;
+}
+
+.amo-call-transcribe-btn__icon.is-spinning svg {
+    animation: amoCallTranscribeSpin 0.9s linear infinite;
+}
+
+@keyframes amoCallTranscribeSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .amo-call-transcribe-btn:hover:not(:disabled) {
-    background: #f8bbd0;
+    border-color: rgba(124, 58, 237, 0.65);
+    color: #4c1d95;
+    transform: translateY(-0.5px);
+    box-shadow: 0 3px 8px rgba(124, 58, 237, 0.2);
 }
+
+.amo-call-transcribe-btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
 
 .amo-call-transcribe-btn:disabled {
-    opacity: 0.65;
+    opacity: 0.85;
     cursor: wait;
+    animation-duration: 1.6s;
 }
-
-.amo-transcript-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 2147483647;
-    background: rgba(15, 23, 42, 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-}
-
-.amo-transcript-dialog {
-    width: 100%;
-    max-width: 540px;
-    background: #ffffff;
-    color: #1e293b;
-    border-radius: 12px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-    padding: 16px;
+.amo-call-transcript-card {
+    margin-top: 8px;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(124, 58, 237, 0.28);
+    background: linear-gradient(
+            135deg,
+            rgba(124, 58, 237, 0.05) 0%,
+            rgba(99, 102, 241, 0.07) 100%
+    );
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    gap: 6px;
+    animation: fadeInToast 0.18s ease-out;
 }
 
-.amo-transcript-header {
+.amo-call-transcript-card__header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    font-size: 15px;
-    font-weight: 700;
-}
-
-.amo-transcript-close {
-    border: none;
-    background: transparent;
-    font-size: 16px;
-    cursor: pointer;
-    color: #64748b;
-}
-
-.amo-transcript-textarea {
-    width: 100%;
-    box-sizing: border-box;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 10px;
-    font-size: 13px;
-    line-height: 1.45;
-    resize: vertical;
-}
-
-.amo-transcript-actions {
-    display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     gap: 8px;
 }
 
-.amo-transcript-copy,
-.amo-transcript-done {
-    padding: 7px 14px;
-    border-radius: 7px;
-    font-size: 13px;
+.amo-call-transcript-card__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #5b21b6;
+}
+
+.amo-call-transcript-card__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.amo-call-transcript-card__copy {
+    padding: 2px 9px;
+    border-radius: 6px;
+    border: none;
+    background: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%);
+    color: #ffffff;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
-.amo-transcript-copy {
+.amo-call-transcript-card__copy:hover {
+    opacity: 0.92;
+    transform: translateY(-0.5px);
+}
+
+.amo-call-transcript-card__close {
     border: none;
-    background: #e91e63;
-    color: #fff;
+    background: transparent;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.amo-transcript-done {
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    color: #334155;
+.amo-call-transcript-card__close:hover {
+    background: rgba(124, 58, 237, 0.12);
+    color: #1e1b4b;
 }
+
+.amo-call-transcript-card__textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid rgba(124, 58, 237, 0.22);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1e293b;
+    padding: 7px 9px;
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.45;
+    resize: vertical;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.amo-call-transcript-card__textarea:focus {
+    outline: none;
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.14);
+}
+

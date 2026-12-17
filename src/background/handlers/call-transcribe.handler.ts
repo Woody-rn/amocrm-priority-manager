@@ -5,9 +5,8 @@ export interface TranscribeCallMessage {
 
 const CALL_TRANSCRIBE_PROMPT = `Прослушай запись телефонного разговора менеджера и клиента.
 Сформируй короткий, аккуратный итог на русском языке для вставки в примечание amoCRM. 
-Только напиши саму суть общения, например Иван - и тут суть разговора от лица кто отвечал на звонок`;
-
-let lastUsedGoogleTabId: number | null = null;
+Только напиши саму суть общения, например Иван - и тут суть разговора от лица кто отвечал на звонок.
+Мне нужен только твой ответ.`;
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
     const bytes = new Uint8Array(buffer);
@@ -46,8 +45,32 @@ async function waitTabLoaded(tabId: number, timeoutMs = 15_000): Promise<void> {
     await new Promise((r) => setTimeout(r, 600));
 }
 
+async function isGoogleTabResponsive(tabId: number, timeoutMs = 1500): Promise<boolean> {
+    try {
+        const res = await Promise.race([
+            chrome.tabs.sendMessage(tabId, { action: 'googlePing' }) as Promise<{ alive?: boolean }>,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs))
+        ]);
+        return Boolean(res?.alive);
+    } catch {
+        return false;
+    }
+}
+
+function pushResultToAmoTab(sourceTabId: number | undefined, recordUrl: string, text: string): void {
+    if (typeof sourceTabId !== 'number') return;
+    void chrome.tabs
+        .sendMessage(sourceTabId, {
+            action: 'transcribeResult',
+            recordUrl,
+            text
+        })
+        .catch(() => {});
+}
+
 export async function handleTranscribeCallRecord(
-    recordUrl: string
+    recordUrl: string,
+    sourceTabId?: number
 ): Promise<{ success: boolean; text?: string; error?: string }> {
     const audioRes = await fetch(recordUrl, { method: 'GET' });
     if (!audioRes.ok) {
@@ -82,15 +105,18 @@ export async function handleTranscribeCallRecord(
 
     await chrome.tabs.update(targetTab.id, { autoDiscardable: false }).catch(() => {});
 
-    if (
-        lastUsedGoogleTabId === targetTab.id ||
-        targetTab.discarded ||
-        targetTab.status !== 'complete'
-    ) {
+    const sessionData = await chrome.storage.session.get('lastUsedGoogleTabId');
+    const wasUsedBefore = sessionData.lastUsedGoogleTabId === targetTab.id;
+    const responsive =
+        !targetTab.discarded &&
+        targetTab.status === 'complete' &&
+        (await isGoogleTabResponsive(targetTab.id));
+
+    if (wasUsedBefore || !responsive) {
         await chrome.tabs.reload(targetTab.id);
         await waitTabLoaded(targetTab.id);
     }
-    lastUsedGoogleTabId = targetTab.id;
+    await chrome.storage.session.set({ lastUsedGoogleTabId: targetTab.id });
 
     const callIdMatch = recordUrl.match(/[?&]id=([^&]+)/);
     const safeId = callIdMatch
@@ -111,6 +137,10 @@ export async function handleTranscribeCallRecord(
             | { success: boolean; text?: string; error?: string }
             | undefined;
 
+        if (res?.success && res.text) {
+            pushResultToAmoTab(sourceTabId, recordUrl, res.text);
+        }
+
         return res || { success: false, error: 'Вкладка Google не ответила. Обновите её (F5).' };
     } catch {
         await chrome.tabs.reload(targetTab.id);
@@ -119,6 +149,10 @@ export async function handleTranscribeCallRecord(
             const retryRes = (await chrome.tabs.sendMessage(targetTab.id, payload)) as
                 | { success: boolean; text?: string; error?: string }
                 | undefined;
+
+            if (retryRes?.success && retryRes.text) {
+                pushResultToAmoTab(sourceTabId, recordUrl, retryRes.text);
+            }
 
             return retryRes || { success: false, error: 'Вкладка Google не ответила.' };
         } catch {

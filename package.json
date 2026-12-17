@@ -1,6 +1,6 @@
 {
   "name": "amocrm-priority-manager",
-  "version": "2.12.2",
+  "version": "2.13.0",
   "description": "Расширение для Яндекс Браузера для работы с клиентами в amoCRM",
   "private": true,
   "scripts": {

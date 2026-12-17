@@ -199,6 +199,58 @@ const FEATURE_SECTIONS: FeatureSectionDef[] = [
         }
     },
     {
+        id: 'call-transcribe',
+        navLabel: 'Расшифровка звонков',
+        pageTitle: 'ИИ-расшифровка аудиозаписей звонков (Sipuni)',
+        icon: 'statusNew',
+        buildContent: (card) => {
+            card.innerHTML = `
+                <p class="feature-lead" style="margin-top: 0;">
+                    Позволяет получить краткую текстовую выжимку телефонного разговора прямо в ленте сделки
+                    amoCRM (<code>/leads/detail</code>) без ручного прослушивания записи.
+                </p>
+                <div class="feature-onboarding-box">
+                    <div class="feature-onboarding-title">
+                        ${getIcon('info', 15)} Подготовка перед первым запуском
+                    </div>
+                    <ol class="help-instructions feature-onboarding-list">
+                        <li>
+                            <strong>Откройте вкладку поиска Google:</strong> в том же браузере откройте страницу
+                            поиска Google с активным режимом ИИ (AI Mode) и убедитесь, что вы авторизованы в аккаунте Google.
+                        </li>
+                        <li>
+                            <strong>Не закрывайте вкладку:</strong> она может работать в фоне или под окном amoCRM —
+                            расширение само разбудит и обновит её при запуске расшифровки.
+                        </li>
+                    </ol>
+                </div>
+
+                <h4 class="feature-subheading">Как расшифровать звонок</h4>
+                <ol class="help-instructions">
+                    <li>
+                        Откройте карточку сделки в amoCRM и найдите нужный разговор с записью Sipuni в ленте событий.
+                    </li>
+                    <li>
+                        Нажмите кнопку <strong>«ИИ расшифровка»</strong> справа от ссылки <em>«Скачать»</em> — на кнопке
+                        будет отображаться текущий этап (загрузка MP3, отправка, ожидание ответа).
+                    </li>
+                    <li>
+                        Прямо под блоком звонка развернётся редактируемая карточка с готовым текстом. При необходимости
+                        поправьте формулировки и нажмите <strong>«Копировать»</strong>, чтобы вставить итог в примечание
+                        или результат задачи.
+                    </li>
+                </ol>
+                <div class="feature-callout feature-callout--info">
+                    ${getIcon('statusNew', 16)}
+                    <span>
+                        Повторное нажатие на <strong>«ИИ расшифровка»</strong> у уже разобранного звонка мгновенно
+                        открывает сохранённый текст из кэша текущей сессии без повторного запроса.
+                    </span>
+                </div>
+            `;
+        }
+    },
+    {
         id: 'kodeks',
         navLabel: 'Мониторинг Кодекс',
         pageTitle: 'Мониторинг закрепления клиентов (ТЭ и NormaCS)',
