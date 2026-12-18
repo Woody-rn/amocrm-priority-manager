@@ -9,7 +9,7 @@ import { renderFeatures } from './components/render-features';
 import { renderIntegration } from './components/render-integration';
 import { renderHistory } from './components/render-history';
 import { renderStatusProfile } from './components/render-status-profile';
-import { YandexDiskStorage } from '../shared/cloud/YandexDiskStorage';
+import { setupCloudSection } from './components/render-cloud';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { loadTableSettings, renderTable } from './components/render-table';
 import { getIcon, injectDataIcons } from '../shared/icons';
@@ -17,13 +17,12 @@ import { AnalyticsChartRenderer, type AnalyticsChartType } from './components/re
 import { STORAGE_KEYS } from '../shared/constants';
 import { type MonitoringFilter, renderMonitoring } from './components/render-monitoring';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
+import { showOptionsToast } from './components/toast';
 
 class OptionsApp {
     private storage = new StorageService();
     private settingsService = new SettingsService();
     private statusConfigService = new StatusConfigService();
-    private cloudStorage = new YandexDiskStorage();
-
     private diag = new DiagnosticsService('options');
 
 
@@ -57,7 +56,13 @@ class OptionsApp {
         await this.updateDbMaintenanceStats();
         this.renderFeaturesAndHistory();
         this.renderIntegrationTab();
-        await this.setupCloud();
+        await setupCloudSection(this.diag, {
+            onDataRestored: async () => {
+                await this.renderChart();
+                await this.renderTableTab();
+                await this.updateDbMaintenanceStats();
+            }
+        });
         this.diag.log('Options init complete');
     }
 
@@ -195,7 +200,7 @@ class OptionsApp {
             renderFeatures(featuresContainer, this.statusConfig);
         }
 
-        alert('Профиль, цвета статусов и интенсивность заливки сохранены!');
+        showOptionsToast('Профиль и цвета статусов сохранены');
     }
 
     private async resetAllColors(): Promise<void> {
@@ -299,154 +304,7 @@ class OptionsApp {
         await this.renderChart();
         await this.renderTableTab();
         this.renderFeaturesAndHistory();
-    }
-
-    // ====CLOUD SYNC (YANDEX.DISK)============================
-    private async setupCloud(): Promise<void> {
-        const connectBtn = document.getElementById('cloudConnectBtn') as HTMLButtonElement;
-        const uploadBtn = document.getElementById('cloudUploadBtn') as HTMLButtonElement;
-        const openCloudBtn = document.getElementById('cloudOpenBtn') as HTMLAnchorElement;
-        if (openCloudBtn) {
-            openCloudBtn.href = this.cloudStorage.getBackupFolderUrl();
-        }
-
-        const disconnectBtn = document.getElementById('cloudDisconnectBtn') as HTMLButtonElement;
-        const statusEl = document.getElementById('cloudStatus');
-        const backupsEl = document.getElementById('cloudBackups');
-        if (!connectBtn || !uploadBtn || !statusEl || !backupsEl) return;
-
-        const renderBackups = async () => {
-            try {
-                backupsEl.innerHTML = `<div class="cloud-loading">${getIcon('loading', 14)} Загрузка списка...</div>`;
-                const files = await this.cloudStorage.listBackups();
-                if (files.length === 0) {
-                    backupsEl.innerHTML =
-                        'Бэкапов пока нет. Нажмите «Сохранить в облако», чтобы создать первый.';
-                    return;
-                }
-                backupsEl.innerHTML = files
-                    .map(
-                        (f) => `<div class="cloud-backup-item">
-                            <span class="cloud-backup-name">${f.name}</span>
-                            <span class="cloud-backup-date">${new Date(f.modified).toLocaleString('ru-RU')}</span>
-                            <button data-path="${f.path}" class="btn-small restore-btn">${getIcon('download', 13)} Восстановить</button>
-                            <button data-path="${f.path}" class="btn-small delete-btn" title="Удалить бэкап">${getIcon('trash', 13)}</button>
-                        </div>`
-                    )
-                    .join('');
-                backupsEl.querySelectorAll('.restore-btn').forEach((btn) => {
-                    btn.addEventListener('click', async (e) => {
-                        const target = (e.target as HTMLElement).closest('button');
-                        const path = target?.dataset.path;
-                        if (path) await this.restoreBackup(path);
-                    });
-                });
-                backupsEl.querySelectorAll('.delete-btn').forEach((btn) => {
-                    btn.addEventListener('click', async (e) => {
-                        const target = (e.target as HTMLElement).closest('button');
-                        const path = target?.dataset.path;
-                        if (path && confirm('Удалить этот бэкап?')) {
-                            try {
-                                await this.cloudStorage.delete(path);
-                                await renderBackups();
-                            } catch (err) {
-                                alert('Ошибка удаления: ' + (err as Error).message);
-                            }
-                        }
-                    });
-                });
-            } catch (e) {
-                this.diag.error('Cloud render backups failed', e);
-                backupsEl.innerHTML = `<div class="cloud-error">${getIcon('warning', 14)} Ошибка загрузки списка бэкапов. Проверьте подключение.</div>`;
-            }
-        };
-
-        const updateUI = async () => {
-            const connected = await this.cloudStorage.isConnected();
-            if (connected) {
-                statusEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('checkCircle', 15)} Подключено</span>`;
-                statusEl.style.color = 'var(--success-color, #4caf50)';
-                uploadBtn.disabled = false;
-                connectBtn.classList.add('is-hidden');
-                if (openCloudBtn) openCloudBtn.classList.remove('is-hidden');
-                if (disconnectBtn) disconnectBtn.classList.remove('is-hidden');
-            } else {
-                statusEl.textContent = '⚪ Не подключено';
-                statusEl.style.color = 'var(--text-muted, #666)';
-                uploadBtn.disabled = true;
-                connectBtn.classList.remove('is-hidden');
-                if (openCloudBtn) openCloudBtn.classList.add('is-hidden');
-                if (disconnectBtn) disconnectBtn.classList.add('is-hidden');
-                backupsEl.innerHTML =
-                    'Подключитесь к Яндекс.Диску, чтобы увидеть бэкапы.';
-                return;
-            }
-            await renderBackups();
-        };
-
-        connectBtn.addEventListener('click', async () => {
-            try {
-                statusEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('loading', 14)} Подключение...</span>`;
-                await this.cloudStorage.connect();
-                await updateUI();
-            } catch (e) {
-                this.diag.error('Cloud connect failed', e);
-                statusEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getIcon('warning', 14)} Ошибка авторизации</span>`;
-                statusEl.style.color = 'var(--danger-color, #f44336)';
-                backupsEl.innerHTML = `<div class="cloud-error">${getIcon('warning', 14)} Не удалось авторизоваться. Проверьте настройки приложения в Яндекс OAuth.</div>`;
-            }
-        });
-
-        if (disconnectBtn) {
-            disconnectBtn.addEventListener('click', async () => {
-                if (!confirm('Отключить синхронизацию с Яндекс.Диском?')) return;
-                await this.cloudStorage.disconnect();
-                await updateUI();
-            });
-        }
-
-        uploadBtn.addEventListener('click', async () => {
-            try {
-                uploadBtn.disabled = true;
-                uploadBtn.innerHTML = `${getIcon('loading', 14)} Сохранение...`;
-                const clients = await this.storage.getAllClients();
-                const json = JSON.stringify(clients, null, 2);
-                const now = new Date();
-                const datePart = now.toISOString().split('T')[0];
-                const timePart = now.toTimeString().split(' ')[0].replace(/:/g, '-');
-                const filename = `amo-clients-${datePart}_${timePart}.json`;
-                await this.cloudStorage.upload(json, filename);
-                await renderBackups();
-                alert('Бэкап сохранен в Яндекс.Диск!');
-            } catch (e) {
-                this.diag.error('Cloud upload failed', e);
-                alert('Ошибка сохранения: ' + (e as Error).message);
-            } finally {
-                uploadBtn.disabled = false;
-                uploadBtn.innerHTML = `${getIcon('save', 14)} Сохранить в облако`;
-            }
-        });
-
-        await updateUI();
-    }
-
-    private async restoreBackup(path: string): Promise<void> {
-        if (!confirm('Восстановить базу из этого бэкапа? Текущие данные будут перезаписаны!')) return;
-        try {
-            const data = await this.cloudStorage.download(path);
-            if (!data) throw new Error('Пустой файл');
-            const imported = JSON.parse(data) as Client[];
-            if (!Array.isArray(imported)) {
-                alert('Неверный формат файла бэкапа');
-                return;
-            }
-            await this.storage.saveAllClients(imported);
-            await this.renderChart();
-            alert(`База восстановлена! Записей: ${imported.length}`);
-        } catch (e) {
-            this.diag.error('Cloud restore failed', e);
-            alert('Ошибка восстановления: ' + (e as Error).message);
-        }
+        showOptionsToast('Основные настройки сохранены');
     }
 
     // ====ACTIONS (Экспорт/Импорт/Очистка)====================
@@ -479,7 +337,7 @@ class OptionsApp {
             }
             await this.storage.saveAllClients(imported);
             await this.renderChart();
-            alert(`Импортировано: ${imported.length} клиентов`);
+            showOptionsToast(`Импортировано: ${imported.length} клиентов`);
         } catch (error) {
             this.diag.error('Import failed', error);
             alert('Ошибка импорта');
@@ -503,7 +361,7 @@ class OptionsApp {
         }
         await this.storage.clearAll();
         await this.renderChart();
-        alert(`Удалено: ${clients.length} клиентов`);
+        showOptionsToast(`Удалено: ${clients.length} клиентов`);
     }
 
     private async handleClearAiData(): Promise<void> {
@@ -522,7 +380,7 @@ class OptionsApp {
         }
         const clearedCount = await this.storage.clearAiData();
         await this.renderChart();
-        alert(`ИИ-данные очищены у ${clearedCount} сделок.`);
+        showOptionsToast(`ИИ-данные очищены у ${clearedCount} сделок`);
     }
 
     // ====DIAGNOSTICS==========================================
@@ -551,7 +409,7 @@ class OptionsApp {
     private async clearDiagLog(): Promise<void> {
         if (!confirm('Очистить диагностический лог?')) return;
         await DiagnosticsService.clearLog();
-        alert('Лог очищен');
+        showOptionsToast('Лог очищен');
     }
 
     private addEventListeners(): void {
@@ -626,7 +484,7 @@ class OptionsApp {
             await this.renderChart();
             await this.renderTableTab();
             await this.updateDbMaintenanceStats();
-            alert(`Удалено неактивных сделок: ${deleted}`);
+            showOptionsToast(`Удалено неактивных сделок: ${deleted}`);
         });
 
         document.getElementById('cleanupKodeksBtn')?.addEventListener('click', async () => {
@@ -638,7 +496,7 @@ class OptionsApp {
             }
             await this.renderMonitoringTab();
             await this.updateDbMaintenanceStats();
-            alert(`Очищено устаревших записей Кодекса: ${removed}`);
+            showOptionsToast(`Очищено устаревших записей Кодекса: ${removed}`);
         });
     }
 
@@ -664,7 +522,7 @@ class OptionsApp {
             aiSystemPrompt: promptVal || DEFAULT_AI_SYSTEM_PROMPT
         });
 
-        alert('Настройки ИИ-ассистента сохранены!');
+        showOptionsToast('Настройки ИИ-ассистента сохранены');
     }
 
     private async testAiConnection(): Promise<void> {
@@ -675,7 +533,7 @@ class OptionsApp {
         const model = (document.getElementById('aiModelInput') as HTMLInputElement).value.trim();
 
         if (provider === 'mock') {
-            alert('Выбран тестовый режим Mock — соединение работает локально.');
+            showOptionsToast('Тестовый режим Mock активен');
             return;
         }
 
@@ -731,6 +589,7 @@ class OptionsApp {
 
         summaryEl.innerHTML = `Всего сделок в базе: <strong>${clients.length}</strong> (активных: <strong>${activeCount}</strong>, неактивных: <strong>${inactiveCount}</strong>) · Проверено ИНН в Кодексе: <strong>${kodeksCount}</strong> · Занято памяти: <strong>${usedKb} КБ</strong> из 10 240 КБ`;
     }
+
 }
 
 document.addEventListener('DOMContentLoaded', () => {
