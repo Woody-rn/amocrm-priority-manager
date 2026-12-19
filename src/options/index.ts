@@ -1,35 +1,40 @@
-import { StorageService } from '../shared/storage';
 import { DEFAULT_AI_SYSTEM_PROMPT, SettingsService, type Theme } from '../shared/settings';
 import { STATUS_ORDER } from '../shared/statuses';
 import { type CustomStatusColors, mergeStatusConfig, StatusConfigService } from '../shared/status-config.service';
 import { applyTheme } from '../shared/utils/theme';
-import type { ChangelogData, Client, ClientStatus, StatusConfig } from '../shared/types';
+import type { ChangelogData, ClientStatus, StatusConfig } from '../shared/types';
 import { renderFeatures } from './components/render-features';
 import { renderIntegration } from './components/render-integration';
 import { renderHistory } from './components/render-history';
 import { renderStatusProfile } from './components/render-status-profile';
-import { setupCloudSection } from './components/render-cloud';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { loadTableSettings, renderTable } from './components/render-table';
 import { injectDataIcons } from '../shared/icons';
 import { AnalyticsChartRenderer, type AnalyticsChartType } from './components/render-analytics';
+import { setupCloudSection } from './components/render-cloud';
+import { autoResizeAiPrompt, setupAiSettingsSection } from './components/render-ai-settings';
+import { SystemToolsController } from './components/render-system-tools';
+import { showOptionsToast } from './components/toast';
 import { STORAGE_KEYS } from '../shared/constants';
 import { type MonitoringFilter, renderMonitoring } from './components/render-monitoring';
-import { KodeksStorageService } from '../shared/kodeks-storage.service';
-import { showOptionsToast } from './components/toast';
-import { autoResizeAiPrompt, setupAiSettingsSection } from './components/render-ai-settings';
 
 class OptionsApp {
-    private storage = new StorageService();
     private settingsService = new SettingsService();
     private statusConfigService = new StatusConfigService();
     private diag = new DiagnosticsService('options');
 
-
-    private kodeksStorage = new KodeksStorageService();
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
-
     private analyticsChart = new AnalyticsChartRenderer(this.statusConfig);
+    private systemTools = new SystemToolsController(this.diag, {
+        onDataChanged: async () => {
+            await this.renderChart();
+            await this.renderTableTab();
+        },
+        onKodeksChanged: async () => {
+            await this.renderMonitoringTab();
+        }
+    });
+
     private draftCustomColors: CustomStatusColors = {};
     private draftCheckedStatuses: Set<string> = new Set([...STATUS_ORDER, 'wild', 'unknown']);
     private draftHighlightOpacity = 0.15;
@@ -45,23 +50,24 @@ class OptionsApp {
         this.statusConfig = mergeStatusConfig(this.draftCustomColors);
         this.analyticsChart.setStatusConfig(this.statusConfig);
 
-
         await this.loadSettings();
         this.setupTabs();
         await this.renderMonitoringTab();
         this.checkHash();
         this.addEventListeners();
         setupAiSettingsSection(this.settingsService);
+        this.systemTools.setup();
+
         await this.renderChart('heatmap');
         await this.renderTableTab();
-        await this.updateDbMaintenanceStats();
+        await this.systemTools.updateStats();
         this.renderFeaturesAndHistory();
         this.renderIntegrationTab();
         await setupCloudSection(this.diag, {
             onDataRestored: async () => {
                 await this.renderChart();
                 await this.renderTableTab();
-                await this.updateDbMaintenanceStats();
+                await this.systemTools.updateStats();
             }
         });
         this.diag.log('Options init complete');
@@ -84,15 +90,12 @@ class OptionsApp {
         const targetPanel = document.getElementById(`tab-${tabName}`);
         if (!targetPanel) return;
 
-        const tabs = document.querySelectorAll('.options-tab');
-        const panels = document.querySelectorAll('.options-panel');
-
-        tabs.forEach((t) => {
+        document.querySelectorAll('.options-tab').forEach((t) => {
             const isTarget = (t as HTMLElement).dataset.tab === tabName;
             t.classList.toggle('options-tab--active', isTarget);
         });
 
-        panels.forEach((panel) => {
+        document.querySelectorAll('.options-panel').forEach((panel) => {
             (panel as HTMLElement).style.display = panel.id === `tab-${tabName}` ? 'block' : 'none';
         });
 
@@ -153,7 +156,6 @@ class OptionsApp {
         this.diag.setEnabled(settings.diagnosticsEnabled);
         await this.renderProfileSettings();
     }
-
     private async renderProfileSettings(preservedChecked?: Set<string>): Promise<void> {
         const container = document.getElementById('profileStatusesContainer');
         if (!container) return;
@@ -251,7 +253,6 @@ class OptionsApp {
         await this.analyticsChart.render(type);
     }
 
-
     private renderFeaturesAndHistory(): void {
         const featuresContainer = document.getElementById('featuresContainer');
         if (featuresContainer) {
@@ -308,111 +309,6 @@ class OptionsApp {
         showOptionsToast('Основные настройки сохранены');
     }
 
-    // ====ACTIONS (Экспорт/Импорт/Очистка)====================
-    private async handleExport(): Promise<void> {
-        const clients = await this.storage.getAllClients();
-        if (clients.length === 0) {
-            alert('Нет данных для экспорта');
-            return;
-        }
-        const json = JSON.stringify(clients, null, 2);
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `amo-clients-${new Date().toISOString().split('T')[0]}.json`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 100);
-    }
-
-    private async handleImport(e: Event): Promise<void> {
-        const input = e.target as HTMLInputElement;
-        const file = input.files?.[0];
-        if (!file) return;
-        try {
-            const text = await file.text();
-            const imported = JSON.parse(text) as Client[];
-            if (!Array.isArray(imported)) {
-                alert('Неверный формат файла');
-                return;
-            }
-            await this.storage.saveAllClients(imported);
-            await this.renderChart();
-            showOptionsToast(`Импортировано: ${imported.length} клиентов`);
-        } catch (error) {
-            this.diag.error('Import failed', error);
-            alert('Ошибка импорта');
-        } finally {
-            input.value = '';
-        }
-    }
-
-    private async handleClearAll(): Promise<void> {
-        const clients = await this.storage.getAllClients();
-        if (clients.length === 0) {
-            alert('Хранилище уже пусто');
-            return;
-        }
-        if (
-            !confirm(
-                `Удалить всех клиентов?\n\nБудет удалено: ${clients.length} записей\n\nЭто действие нельзя отменить!`
-            )
-        ) {
-            return;
-        }
-        await this.storage.clearAll();
-        await this.renderChart();
-        showOptionsToast(`Удалено: ${clients.length} клиентов`);
-    }
-
-    private async handleClearAiData(): Promise<void> {
-        const clients = await this.storage.getAllClients();
-        const hasAiData = clients.some((c) => c.aiRecommendedStatus || c.aiScore || c.description);
-        if (!hasAiData) {
-            alert('В базе нет данных ИИ-анализа для очистки.');
-            return;
-        }
-        if (
-            !confirm(
-                'Сбросить весь ИИ-анализ (оценки, рекомендации, описания) у всех сделок?\n\nЭто действие нельзя отменить.'
-            )
-        ) {
-            return;
-        }
-        const clearedCount = await this.storage.clearAiData();
-        await this.renderChart();
-        showOptionsToast(`ИИ-данные очищены у ${clearedCount} сделок`);
-    }
-
-    // ====DIAGNOSTICS==========================================
-    private async downloadDiagLog(): Promise<void> {
-        const log = await DiagnosticsService.getLog();
-        if (log.length === 0) {
-            alert('Лог пуст');
-            return;
-        }
-        const text = log
-            .map(
-                (entry) =>
-                    `[${entry.timestamp}] [${entry.level.toUpperCase()}] [${entry.source}] ${entry.message}` +
-                    (entry.data ? `\n  DATA: ${JSON.stringify(entry.data, null, 2)}` : '')
-            )
-            .join('\n');
-        const blob = new Blob([text], { type: 'text/plain' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `amo-priority-manager-log-${new Date().toISOString().split('T')[0]}.txt`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 100);
-    }
-
-    private async clearDiagLog(): Promise<void> {
-        if (!confirm('Очистить диагностический лог?')) return;
-        await DiagnosticsService.clearLog();
-        showOptionsToast('Лог очищен');
-    }
-
     private addEventListeners(): void {
         document.getElementById('saveSettingsBtn')?.addEventListener('click', () => void this.saveSettings());
         document.getElementById('saveProfileBtn')?.addEventListener('click', () => {
@@ -428,51 +324,9 @@ class OptionsApp {
         });
         document.querySelectorAll('.chart-btn[data-chart]').forEach((btn) => {
             btn.addEventListener('click', (e) => {
-                const type = (e.currentTarget as HTMLElement).dataset.chart as 'heatmap' | 'funnel' | 'kodeks';
+                const type = (e.currentTarget as HTMLElement).dataset.chart as AnalyticsChartType | undefined;
                 if (type) void this.renderChart(type);
             });
-        });
-        document.getElementById('exportBtn')?.addEventListener('click', () => void this.handleExport());
-        document.getElementById('importBtn')?.addEventListener('click', () => {
-            document.getElementById('importFile')?.click();
-        });
-        document.getElementById('importFile')?.addEventListener('change', (e) => void this.handleImport(e));
-        document.getElementById('clearAllBtn')?.addEventListener('click', () => void this.handleClearAll());
-        document.getElementById('clearAiDataBtn')?.addEventListener('click', () => void this.handleClearAiData());
-        document.getElementById('downloadDiagLogBtn')?.addEventListener('click', () => {
-            void this.downloadDiagLog();
-        });
-        document.getElementById('clearDiagLogBtn')?.addEventListener('click', () => {
-            void this.clearDiagLog();
-        });
-
-        document.getElementById('deleteInactiveBtn')?.addEventListener('click', async () => {
-            const clients = await this.storage.getAllClients();
-            const inactiveCount = clients.filter((c) => c.isInactive).length;
-            if (inactiveCount === 0) {
-                alert('Неактивных сделок в базе нет.');
-                return;
-            }
-            if (!confirm(`Удалить ${inactiveCount} неактивных сделок из базы?\n\nЭто действие нельзя отменить.`)) {
-                return;
-            }
-            const deleted = await this.storage.deleteInactiveClients();
-            await this.renderChart();
-            await this.renderTableTab();
-            await this.updateDbMaintenanceStats();
-            showOptionsToast(`Удалено неактивных сделок: ${deleted}`);
-        });
-
-        document.getElementById('cleanupKodeksBtn')?.addEventListener('click', async () => {
-            const clients = await this.storage.getAllClients();
-            const removed = await this.kodeksStorage.cleanupStaleInns(clients);
-            if (removed === 0) {
-                alert('Все сохранённые ИНН в Кодексе относятся к актуальным активным сделкам.');
-                return;
-            }
-            await this.renderMonitoringTab();
-            await this.updateDbMaintenanceStats();
-            showOptionsToast(`Очищено устаревших записей Кодекса: ${removed}`);
         });
     }
 
@@ -482,25 +336,6 @@ class OptionsApp {
         await loadTableSettings();
         renderTable(container, this.statusConfig);
     }
-
-    private async updateDbMaintenanceStats(): Promise<void> {
-        const summaryEl = document.getElementById('dbStatsSummary');
-        if (!summaryEl) return;
-
-        const [clients, registry, bytes] = await Promise.all([
-            this.storage.getAllClients(),
-            this.kodeksStorage.getRegistry(),
-            this.storage.getStorageUsageBytes()
-        ]);
-
-        const inactiveCount = clients.filter((c) => c.isInactive).length;
-        const activeCount = clients.length - inactiveCount;
-        const kodeksCount = Object.keys(registry).length;
-        const usedKb = (bytes / 1024).toFixed(1);
-
-        summaryEl.innerHTML = `Всего сделок в базе: <strong>${clients.length}</strong> (активных: <strong>${activeCount}</strong>, неактивных: <strong>${inactiveCount}</strong>) · Проверено ИНН в Кодексе: <strong>${kodeksCount}</strong> · Занято памяти: <strong>${usedKb} КБ</strong> из 10 240 КБ`;
-    }
-
 }
 
 document.addEventListener('DOMContentLoaded', () => {
