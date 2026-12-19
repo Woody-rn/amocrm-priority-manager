@@ -10,53 +10,52 @@ import {
     type TranscribeCallMessage
 } from './handlers/call-transcribe.handler';
 
+type MessageHandler = (
+    message: Record<string, unknown>,
+    sender: chrome.runtime.MessageSender
+) => Promise<unknown>;
 
-chrome.runtime.onMessage.addListener((incomingMessage, _sender, sendResponse) => {
-    if (incomingMessage.action === 'openHelp') {
-        void chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#features') });
-        sendResponse({ success: true });
-        return true;
+const ACTION_HANDLERS: Record<string, MessageHandler> = {
+    openHelp: async () => {
+        await chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#features') });
+        return { success: true };
+    },
+
+    aiChatCompletion: (msg) =>
+        handleAiChatCompletion(msg as unknown as AiCompletionMessage),
+
+    transcribeCallRecord: (msg, sender) => {
+        const typed = msg as unknown as TranscribeCallMessage;
+        return handleTranscribeCallRecord(typed.recordUrl, sender.tab?.id);
+    },
+
+    kodeksCheckInn: (msg) => {
+        const typed = msg as unknown as KodeksCheckSingleMessage;
+        return handleKodeksCheckInn(typed.inn);
+    },
+
+    kodeksStartBatch: (msg) => {
+        const inns = Array.isArray(msg.inns) ? (msg.inns as string[]) : [];
+        const silent = Boolean(msg.silent);
+        return startKodeksBatch(inns, silent);
+    },
+
+    kodeksStopBatch: () => stopKodeksBatch()
+};
+
+chrome.runtime.onMessage.addListener((incomingMessage, sender, sendResponse) => {
+    const action = typeof incomingMessage?.action === 'string' ? incomingMessage.action : '';
+    const handler = ACTION_HANDLERS[action];
+
+    if (!handler) {
+        return false;
     }
 
-    if (incomingMessage.action === 'aiChatCompletion') {
-        void handleAiChatCompletion(incomingMessage as AiCompletionMessage)
-            .then((result) => sendResponse(result))
-            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
-        return true;
-    }
+    void handler(incomingMessage as Record<string, unknown>, sender)
+        .then((result) => sendResponse(result))
+        .catch((err: Error) => sendResponse({ success: false, error: err.message }));
 
-    if (incomingMessage.action === 'transcribeCallRecord') {
-        const msg = incomingMessage as TranscribeCallMessage;
-        void handleTranscribeCallRecord(msg.recordUrl, _sender.tab?.id)
-            .then((result) => sendResponse(result))
-            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
-        return true;
-    }
-
-
-    if (incomingMessage.action === 'kodeksCheckInn') {
-        const msg = incomingMessage as KodeksCheckSingleMessage;
-        void handleKodeksCheckInn(msg.inn)
-            .then((result) => sendResponse(result))
-            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
-        return true;
-    }
-
-    if (incomingMessage.action === 'kodeksStartBatch') {
-        const inns = Array.isArray(incomingMessage.inns) ? (incomingMessage.inns as string[]) : [];
-        const silent = Boolean(incomingMessage.silent);
-        void startKodeksBatch(inns, silent)
-            .then((result) => sendResponse(result))
-            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
-        return true;
-    }
-
-    if (incomingMessage.action === 'kodeksStopBatch') {
-        void stopKodeksBatch().then((result) => sendResponse(result));
-        return true;
-    }
-
-    return false;
+    return true;
 });
 
 // ====WEB NAVIGATION (SPA ROUTING)===========================
