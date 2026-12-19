@@ -1,33 +1,10 @@
 import type { Client, KodeksCheckResult, KodeksRegistryMap } from './types';
 import { STORAGE_KEYS } from './constants';
+import { getDaysUntilDate, getStartOfTodayTimestamp, isDateExpired } from './utils/date-utils';
 
 export class KodeksStorageService {
     private storage = chrome.storage.local;
     static readonly RADAR_HORIZON_DAYS = 7;
-
-    /**
-     * Возвращает количество целых дней до даты till (0 = сегодня, < 0 = просрочена, null = нет даты).
-     */
-    getDaysUntilTill(till: string | null | undefined): number | null {
-        if (!till) return null;
-        const clean = till.trim();
-
-        let targetMs = NaN;
-        const ruMatch = clean.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
-        if (ruMatch) {
-            const [, dd, mm, yyyy] = ruMatch;
-            targetMs = new Date(`${yyyy}-${mm}-${dd}T23:59:59`).getTime();
-        } else {
-            targetMs = new Date(clean).getTime();
-        }
-
-        if (Number.isNaN(targetMs)) return null;
-
-        const now = new Date();
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-        const diffDays = Math.floor((targetMs - startOfToday) / (24 * 60 * 60 * 1000));
-        return diffDays;
-    }
 
     /**
      * Сводка для Радара освобождений и продлений (в пределах RADAR_HORIZON_DAYS дней).
@@ -53,7 +30,7 @@ export class KodeksStorageService {
             const rec = registry[inn];
             if (!rec?.till) continue;
 
-            const days = this.getDaysUntilTill(rec.till);
+            const days = getDaysUntilDate(rec.till);
             if (days === null || days < 0 || days > horizonDays) continue;
 
             if (rec.state === 'stop_list' || rec.state === 'assigned_other') {
@@ -95,26 +72,6 @@ export class KodeksStorageService {
     }
 
     /**
-     * Проверяет, истекла ли дата закрепления till (поддерживает YYYY-MM-DD и DD.MM.YYYY).
-     */
-    isTillExpired(till: string | null): boolean {
-        if (!till) return false;
-        const clean = till.trim();
-
-        let targetMs = NaN;
-        const ruMatch = clean.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
-        if (ruMatch) {
-            const [, dd, mm, yyyy] = ruMatch;
-            targetMs = new Date(`${yyyy}-${mm}-${dd}T23:59:59`).getTime();
-        } else {
-            targetMs = new Date(clean).getTime();
-        }
-
-        if (Number.isNaN(targetMs)) return false;
-        return Date.now() > targetMs;
-    }
-
-    /**
      * Возвращает список уникальных ИНН для ежедневной автопроверки:
      * 1) все активные компании с ИНН (по любым воронкам);
      * 2) исключает ИНН с действующей (неистёкшей) датой till и уже проверенные сегодня.
@@ -132,8 +89,7 @@ export class KodeksStorageService {
             eligibleInns.add(inn);
         }
 
-        const now = new Date();
-        const startOfTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const startOfTodayMs = getStartOfTodayTimestamp();
 
         const result: string[] = [];
         for (const inn of eligibleInns) {
@@ -145,7 +101,7 @@ export class KodeksStorageService {
 
             if (existing.state === 'assigned_us') continue;
 
-            if (existing.till && !this.isTillExpired(existing.till)) {
+            if (existing.till && !isDateExpired(existing.till)) {
                 continue;
             }
 

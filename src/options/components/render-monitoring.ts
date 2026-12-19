@@ -5,6 +5,13 @@ import { KodeksStorageService } from '../../shared/kodeks-storage.service';
 import { KODEKS_CONFIG, STORAGE_KEYS } from '../../shared/constants';
 import { getIcon } from '../../shared/icons';
 import { exportToExcel } from '../../shared/utils/excel-export';
+import {
+    getDaysUntilDate,
+    getStartOfTodayTimestamp,
+    isDateExpired,
+    parseEndOfDayTimestamp
+} from '../../shared/utils/date-utils';
+import { buildAmoEntityUrl } from '../../shared/utils/url-utils';
 
 export type MonitoringFilter =
     | 'all'
@@ -35,17 +42,12 @@ let monitoringStorageListener:
     | ((changes: Record<string, chrome.storage.StorageChange>, namespace: string) => void)
     | null = null;
 
-function parseTillTimestamp(till: string | null | undefined): number | null {
-    if (!till) return null;
-    const clean = till.trim();
-    const ruMatch = clean.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
-    if (ruMatch) {
-        const [, dd, mm, yyyy] = ruMatch;
-        const ms = new Date(`${yyyy}-${mm}-${dd}T23:59:59`).getTime();
-        return Number.isNaN(ms) ? null : ms;
+/** Снять активный слушатель (вызывать при уходе со страницы мониторинга) */
+export function disposeMonitoringListener(): void {
+    if (monitoringStorageListener) {
+        chrome.storage.onChanged.removeListener(monitoringStorageListener);
+        monitoringStorageListener = null;
     }
-    const ms = new Date(clean).getTime();
-    return Number.isNaN(ms) ? null : ms;
 }
 
 export async function renderMonitoring(
@@ -75,8 +77,7 @@ export async function renderMonitoring(
         byInn.set(inn, entry);
     }
 
-    const now = new Date();
-    const startOfTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfTodayMs = getStartOfTodayTimestamp();
 
     const rows: CompanyMonitoringRow[] = Array.from(byInn.entries()).map(([inn, info]) => {
         const record = registry[inn] || null;
@@ -86,9 +87,9 @@ export async function renderMonitoring(
         const isDue =
             !record ||
             (record.state !== 'assigned_us' &&
-                Boolean(record.till && kodeksStorage.isTillExpired(record.till)) &&
+                Boolean(record.till && isDateExpired(record.till)) &&
                 !isCheckedToday);
-        const daysLeft = record?.till ? kodeksStorage.getDaysUntilTill(record.till) : null;
+        const daysLeft = record?.till ? getDaysUntilDate(record.till) : null;
 
         return {
             inn,
@@ -125,6 +126,7 @@ export async function renderMonitoring(
     let sortKey: MonitoringSortKey | null =
         currentFilter === 'soon_free' || currentFilter === 'our_expiring' ? 'till' : null;
     let sortAsc = true;
+
     container.innerHTML = `
         <div class="options-card options-card--wide" style="margin-bottom: 20px;">
             <div class="monitoring-header">
@@ -213,8 +215,9 @@ export async function renderMonitoring(
             </div>
         </div>
     `;
+
     const tbody = container.querySelector('#kodeksTableBody') as HTMLElement;
-    const baseUrl = (settings.baseUrl || '').replace(/\/+$/, '');
+    const baseUrl = settings.baseUrl || '';
 
     const updateSortHeaders = () => {
         container.querySelectorAll<HTMLTableCellElement>('th[data-ksort]').forEach((th) => {
@@ -287,8 +290,8 @@ export async function renderMonitoring(
                         return dir * aPartner.localeCompare(bPartner, 'ru');
                     }
                     case 'till': {
-                        const aMs = parseTillTimestamp(a.record?.till);
-                        const bMs = parseTillTimestamp(b.record?.till);
+                        const aMs = parseEndOfDayTimestamp(a.record?.till);
+                        const bMs = parseEndOfDayTimestamp(b.record?.till);
                         if (aMs === null && bMs === null) return 0;
                         if (aMs === null) return 1;
                         if (bMs === null) return -1;
@@ -307,9 +310,9 @@ export async function renderMonitoring(
                 }
             });
         }
-
         return list;
     };
+
     const renderRows = () => {
         updateSortHeaders();
         const filtered = getFilteredRows();
@@ -324,7 +327,7 @@ export async function renderMonitoring(
                 const portalUrl = `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(r.inn)}`;
                 const dealsLinks = r.deals
                     .map((d) => {
-                        const href = d.leadId ? `${baseUrl}/leads/detail/${d.leadId}` : '#';
+                        const href = d.leadId ? buildAmoEntityUrl(baseUrl, `/leads/detail/${d.leadId}`) : '#';
                         return `<a href="${href}" target="_blank" style="display: block; font-size: 12px; color: var(--primary-color, #2196f3); text-decoration: none;">${escapeHtml(d.name)}</a>`;
                     })
                     .join('');
@@ -356,7 +359,7 @@ export async function renderMonitoring(
                 return `
                 <tr>
                     <td><strong>${escapeHtml(r.companyName)}</strong></td>
-                    <td style="font-family: monospace;">${r.inn}</td>
+                    <td style="font-family: monospace;">${escapeHtml(r.inn)}</td>
                     <td>${dealsLinks}</td>
                     <td>${statusHtml}</td>
                     <td>${escapeHtml(r.record?.partnerName || '—')}</td>
@@ -376,7 +379,7 @@ export async function renderMonitoring(
                         <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-small" title="Открыть в Кодексе">
                             ${getIcon('externalLink', 12)}
                         </a>
-                        <button type="button" class="btn btn-small kodeks-single-recheck" data-inn="${r.inn}" title="Перепроверить ИНН">
+                        <button type="button" class="btn btn-small kodeks-single-recheck" data-inn="${escapeHtml(r.inn)}" title="Перепроверить ИНН">
                             ${getIcon('reset', 12)}
                         </button>
                     </td>
@@ -562,12 +565,12 @@ export async function renderMonitoring(
         }
         await chrome.runtime.sendMessage({ action: 'kodeksStartBatch', inns: filteredInns, silent: false });
     });
+}
 
-    function escapeHtml(str: string): string {
-        return str
-            .replace(/&/g, '&')
-            .replace(/</g, '<')
-            .replace(/>/g, '>')
-            .replace(/"/g, '"');
-    }
+function escapeHtml(str: string): string {
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }

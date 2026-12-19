@@ -1,6 +1,7 @@
 import type { Client, ClientStatus, StatusConfig } from '../shared/types';
 import { STATUS_CONFIG, STATUS_ORDER } from '../shared/statuses';
 import { getIcon, getStatusIconBox } from '../shared/icons';
+import { buildAmoEntityUrl } from '../shared/utils/url-utils';
 
 // ====RENDER CLIENTS=========================================
 
@@ -79,7 +80,6 @@ export function renderClients(
         renderedCount += batch.length;
     };
 
-    // Отрисовываем первые 20 карточек
     renderNextBatch();
 
     if (renderedCount < sorted.length) {
@@ -129,7 +129,6 @@ function renderClientItem(
     item.className = 'client-item';
     item.style.borderLeftColor = config.color;
 
-    // 1. Слой удаления (прогресс-бар)
     const deleteOverlay = document.createElement('div');
     deleteOverlay.className = 'client-item__delete-overlay';
 
@@ -144,14 +143,12 @@ function renderClientItem(
     deleteOverlay.appendChild(deleteText);
     item.appendChild(deleteOverlay);
 
-    // 2. Имя + ссылка
     const nameWrapper = document.createElement('div');
     nameWrapper.className = 'client-name-wrapper';
 
     if (client.leadId) {
         const link = document.createElement('a');
-        const cleanBase = baseUrl.replace(/\/+$/, '');
-        link.href = cleanBase ? `${cleanBase}/leads/detail/${client.leadId}` : `/leads/detail/${client.leadId}`;
+        link.href = buildAmoEntityUrl(baseUrl, `/leads/detail/${client.leadId}`);
         link.className = 'client-link';
         link.title = 'Открыть сделку в amoCRM';
         link.target = '_blank';
@@ -171,8 +168,6 @@ function renderClientItem(
 
     nameWrapper.appendChild(name);
     item.appendChild(nameWrapper);
-
-    // 3. Кастомный селект статуса (ленивое наполнение при клике)
     const dropdown = createCustomStatusSelect(
         client,
         callbacks.onStatusChange,
@@ -180,8 +175,6 @@ function renderClientItem(
         allowedStatuses
     );
     item.appendChild(dropdown);
-
-    // ==== ЛОГИКА УДЕРЖАНИЯ ДЛЯ УДАЛЕНИЯ ====
 
     let isHolding = false;
     let holdTimeout: ReturnType<typeof setTimeout>;

@@ -6,6 +6,7 @@ import { SettingsService } from '../../shared/settings';
 import { mergeStatusConfig, StatusConfigService } from '../../shared/status-config.service';
 import { getIcon, getStatusBadge, getStatusIconBox } from '../../shared/icons';
 import { exportToExcel } from '../../shared/utils/excel-export';
+import { buildAmoEntityUrl } from '../../shared/utils/url-utils';
 
 const storage = new StorageService();
 const settingsService = new SettingsService();
@@ -23,7 +24,6 @@ export function applyTableFilters(funnel: string, status: string): void {
 
 function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>): TableColumn[] {
     return [
-        // Основные
         { key: 'name', label: 'Название', visible: true, sortable: true },
         {
             key: 'status',
@@ -36,13 +36,9 @@ function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>
             }
         },
         { key: 'directionAndFunnel', label: 'Воронка', visible: true, sortable: true },
-
-        // Компания
         { key: 'originalCompanyName', label: 'Название компании', visible: true, sortable: true },
         { key: 'parserCompanyName', label: 'Компания (парс.)', visible: false, sortable: true },
         { key: 'originalCompanyINN', label: 'ИНН', visible: true, sortable: true },
-
-        // ИИ-анализ
         {
             key: 'aiScore',
             label: 'Оценка ИИ',
@@ -62,8 +58,6 @@ function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>
             }
         },
         { key: 'description', label: 'Описание (ИИ)', visible: false, sortable: false },
-
-        // Служебные
         { key: 'leadId', label: 'leadId', visible: false, sortable: true },
         {
             key: 'createdAt',
@@ -83,13 +77,6 @@ function createColumns(getStatusConfig: () => Record<ClientStatus, StatusConfig>
 }
 
 let activeColumns: TableColumn[] = createColumns(() => STATUS_CONFIG);
-
-function resolveEntityUrl(baseUrl: string, rawPath: string): string {
-    if (rawPath.startsWith('http')) return rawPath;
-    const cleanBase = baseUrl.replace(/\/+$/, '');
-    const cleanPath = rawPath.replace(/^\/+/, '');
-    return cleanBase ? `${cleanBase}/${cleanPath}` : `/${cleanPath}`;
-}
 
 // ====RENDER=================================================
 
@@ -117,7 +104,6 @@ export function renderTable(
     let sortKey: keyof Client | null = null;
     let sortAsc = true;
 
-    // 1. Панель управления (Поиск, Статус, Воронка, Кнопка колонок, Экспорт)
     const controls = document.createElement('div');
     controls.className = 'table-controls';
 
@@ -126,7 +112,6 @@ export function renderTable(
     searchInput.placeholder = 'Поиск по всем полям...';
     searchInput.className = 'table-search';
 
-    // Кастомный фильтр статусов на базе Lucide
     const statusFilterWrapper = document.createElement('div');
     statusFilterWrapper.className = 'table-status-filter';
 
@@ -153,7 +138,6 @@ export function renderTable(
             labelEl.innerHTML = `${getStatusIconBox(cfg, 18, 11)} <span>${cfg.label}</span>`;
         }
     };
-
     const buildFilterOptions = () => {
         statusMenu.innerHTML = '';
 
@@ -202,7 +186,6 @@ export function renderTable(
     statusFilterWrapper.appendChild(statusTrigger);
     statusFilterWrapper.appendChild(statusMenu);
 
-    // Фильтр по воронкам (формируется автоматически из сделок до символа ":")
     const funnelSelect = document.createElement('select');
     funnelSelect.className = 'table-filter';
     funnelSelect.innerHTML = '<option value="">Все воронки</option>';
@@ -225,7 +208,7 @@ export function renderTable(
             uniqueFunnels.map((f) => `<option value="${escapeHtmlAttr(f)}">${escapeHtmlAttr(f)}</option>`).join('');
         funnelSelect.value = selectedFunnel;
     };
-    // Кнопка "Настройка колонок" и выпадающее меню
+
     const columnsBtn = document.createElement('button');
     columnsBtn.className = 'table-columns-btn';
     columnsBtn.style.display = 'inline-flex';
@@ -279,7 +262,6 @@ export function renderTable(
         columnsDropdown.appendChild(groupDiv);
     });
 
-    // Кнопка "Экспорт в Excel"
     const exportBtn = document.createElement('button');
     exportBtn.className = 'table-columns-btn';
     exportBtn.style.display = 'inline-flex';
@@ -308,7 +290,6 @@ export function renderTable(
     };
 
     document.addEventListener('click', globalOutsideClickHandler);
-
     controls.appendChild(searchInput);
     controls.appendChild(statusFilterWrapper);
     controls.appendChild(funnelSelect);
@@ -335,7 +316,6 @@ export function renderTable(
     controls.appendChild(columnsDropdown);
     container.appendChild(controls);
 
-    // 2. Таблица
     const tableWrapper = document.createElement('div');
     tableWrapper.className = 'table-wrapper';
     const table = document.createElement('table');
@@ -343,7 +323,6 @@ export function renderTable(
     tableWrapper.appendChild(table);
     container.appendChild(tableWrapper);
 
-    // 3. Фильтрация и отрисовка
     const updateTable = () => {
         const query = searchInput.value.toLowerCase().trim();
 
@@ -391,12 +370,12 @@ export function renderTable(
         buildFilterOptions();
         updateTable();
     };
+
     const renderTableBody = () => {
         table.innerHTML = '';
 
         const visibleCols = activeColumns.filter((c) => c.visible);
 
-        // Заголовок
         const thead = document.createElement('thead');
         const headRow = document.createElement('tr');
         visibleCols.forEach((col) => {
@@ -425,7 +404,6 @@ export function renderTable(
         thead.appendChild(headRow);
         table.appendChild(thead);
 
-        // Тело
         const tbody = document.createElement('tbody');
         filteredClients.forEach((client) => {
             const row = document.createElement('tr');
@@ -438,7 +416,7 @@ export function renderTable(
                     const labelText = client.isInactive ? `${client.name} [неактивна]` : client.name;
                     if (client.leadUrl) {
                         const a = document.createElement('a');
-                        a.href = resolveEntityUrl(baseUrl, client.leadUrl);
+                        a.href = buildAmoEntityUrl(baseUrl, client.leadUrl);
                         a.target = '_blank';
                         a.rel = 'noopener noreferrer';
                         a.textContent = labelText;
@@ -455,7 +433,7 @@ export function renderTable(
                     const compName = client.originalCompanyName || '';
                     if (compName && client.companyUrl) {
                         const a = document.createElement('a');
-                        a.href = resolveEntityUrl(baseUrl, client.companyUrl);
+                        a.href = buildAmoEntityUrl(baseUrl, client.companyUrl);
                         a.target = '_blank';
                         a.rel = 'noopener noreferrer';
                         a.textContent = compName;
@@ -481,8 +459,6 @@ export function renderTable(
                 }
                 row.appendChild(td);
             });
-
-            // Удержание левой кнопки мыши для удаления строки (1.2 сек.)
             let isHolding = false;
             let holdTimeout: ReturnType<typeof setTimeout> | null = null;
             let startX = 0;
@@ -534,7 +510,6 @@ export function renderTable(
         table.appendChild(tbody);
     };
 
-    // ==== ЛОГИКА ЭКСПОРТА В EXCEL ====
     exportBtn.addEventListener('click', () => {
         if (filteredClients.length === 0) {
             alert('Нет данных для экспорта (таблица пуста).');
@@ -585,11 +560,11 @@ export function renderTable(
                 })),
                 {
                     header: 'Ссылка на сделку',
-                    value: (client: Client) => (client.leadUrl ? resolveEntityUrl(baseUrl, client.leadUrl) : '')
+                    value: (client: Client) => (client.leadUrl ? buildAmoEntityUrl(baseUrl, client.leadUrl) : '')
                 },
                 {
                     header: 'Ссылка на компанию',
-                    value: (client: Client) => (client.companyUrl ? resolveEntityUrl(baseUrl, client.companyUrl) : '')
+                    value: (client: Client) => (client.companyUrl ? buildAmoEntityUrl(baseUrl, client.companyUrl) : '')
                 }
             ],
             'Аналитика сделок',
@@ -620,7 +595,6 @@ export function renderTable(
 
     chrome.storage.onChanged.addListener(globalStorageListener);
 
-    // 4. Загрузка данных
     const load = async () => {
         const settings = await settingsService.getSettings();
         baseUrl = settings.baseUrl || '';
@@ -636,8 +610,6 @@ export function renderTable(
 
     void load();
 }
-
-// ====НАСТРОЙКИ===============================================
 
 function escapeHtmlAttr(str: string): string {
     return str
