@@ -1,6 +1,5 @@
 import { StorageService } from '../shared/storage';
-import { type AiProviderType, DEFAULT_AI_SYSTEM_PROMPT, SettingsService, type Theme } from '../shared/settings';
-import { AI_PRESETS } from '../shared/ai/presets';
+import { DEFAULT_AI_SYSTEM_PROMPT, SettingsService, type Theme } from '../shared/settings';
 import { STATUS_ORDER } from '../shared/statuses';
 import { type CustomStatusColors, mergeStatusConfig, StatusConfigService } from '../shared/status-config.service';
 import { applyTheme } from '../shared/utils/theme';
@@ -12,12 +11,13 @@ import { renderStatusProfile } from './components/render-status-profile';
 import { setupCloudSection } from './components/render-cloud';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { loadTableSettings, renderTable } from './components/render-table';
-import { getIcon, injectDataIcons } from '../shared/icons';
+import { injectDataIcons } from '../shared/icons';
 import { AnalyticsChartRenderer, type AnalyticsChartType } from './components/render-analytics';
 import { STORAGE_KEYS } from '../shared/constants';
 import { type MonitoringFilter, renderMonitoring } from './components/render-monitoring';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
 import { showOptionsToast } from './components/toast';
+import { autoResizeAiPrompt, setupAiSettingsSection } from './components/render-ai-settings';
 
 class OptionsApp {
     private storage = new StorageService();
@@ -51,6 +51,7 @@ class OptionsApp {
         await this.renderMonitoringTab();
         this.checkHash();
         this.addEventListeners();
+        setupAiSettingsSection(this.settingsService);
         await this.renderChart('heatmap');
         await this.renderTableTab();
         await this.updateDbMaintenanceStats();
@@ -96,7 +97,7 @@ class OptionsApp {
         });
 
         if (tabName === 'settings') {
-            this.autoResizePrompt();
+            autoResizeAiPrompt();
         }
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -224,7 +225,7 @@ class OptionsApp {
                 });
 
                 if (target === 'ai') {
-                    this.autoResizePrompt();
+                    autoResizeAiPrompt();
                 }
             });
         });
@@ -445,31 +446,6 @@ class OptionsApp {
             void this.clearDiagLog();
         });
 
-        document.getElementById('aiProviderSelect')?.addEventListener('change', (e) => {
-            const selected = (e.target as HTMLSelectElement).value as AiProviderType;
-            const preset = AI_PRESETS[selected];
-            if (preset) {
-                const urlInput = document.getElementById('aiBaseUrlInput') as HTMLInputElement;
-                const modelInput = document.getElementById('aiModelInput') as HTMLInputElement;
-                if (urlInput) urlInput.value = preset.baseUrl;
-                if (modelInput) modelInput.value = preset.defaultModel;
-            }
-        });
-
-        document.getElementById('saveAiSettingsBtn')?.addEventListener('click', () => void this.saveAiSettings());
-        document.getElementById('testAiConnectionBtn')?.addEventListener('click', () => void this.testAiConnection());
-
-        document.getElementById('aiSystemPromptInput')?.addEventListener('input', () => {
-            this.autoResizePrompt();
-        });
-        document.getElementById('resetAiPromptBtn')?.addEventListener('click', () => {
-            const aiPromptInput = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement;
-            if (aiPromptInput) {
-                aiPromptInput.value = DEFAULT_AI_SYSTEM_PROMPT;
-                this.autoResizePrompt();
-            }
-        });
-
         document.getElementById('deleteInactiveBtn')?.addEventListener('click', async () => {
             const clients = await this.storage.getAllClients();
             const inactiveCount = clients.filter((c) => c.isInactive).length;
@@ -505,71 +481,6 @@ class OptionsApp {
         if (!container) return;
         await loadTableSettings();
         renderTable(container, this.statusConfig);
-    }
-
-    private async saveAiSettings(): Promise<void> {
-        const provider = (document.getElementById('aiProviderSelect') as HTMLSelectElement).value as AiProviderType;
-        const apiKey = (document.getElementById('aiApiKeyInput') as HTMLInputElement).value.trim();
-        const baseUrl = (document.getElementById('aiBaseUrlInput') as HTMLInputElement).value.trim();
-        const model = (document.getElementById('aiModelInput') as HTMLInputElement).value.trim();
-        const promptVal = (document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement).value.trim();
-
-        await this.settingsService.saveSettings({
-            aiProvider: provider,
-            aiApiKey: apiKey,
-            aiBaseUrl: baseUrl,
-            aiModel: model,
-            aiSystemPrompt: promptVal || DEFAULT_AI_SYSTEM_PROMPT
-        });
-
-        showOptionsToast('Настройки ИИ-ассистента сохранены');
-    }
-
-    private async testAiConnection(): Promise<void> {
-        const btn = document.getElementById('testAiConnectionBtn') as HTMLButtonElement;
-        const provider = (document.getElementById('aiProviderSelect') as HTMLSelectElement).value as AiProviderType;
-        const apiKey = (document.getElementById('aiApiKeyInput') as HTMLInputElement).value.trim();
-        const baseUrl = (document.getElementById('aiBaseUrlInput') as HTMLInputElement).value.trim();
-        const model = (document.getElementById('aiModelInput') as HTMLInputElement).value.trim();
-
-        if (provider === 'mock') {
-            showOptionsToast('Тестовый режим Mock активен');
-            return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = `${getIcon('loading', 15)} Проверка...`;
-
-        try {
-            const response = (await chrome.runtime.sendMessage({
-                action: 'aiChatCompletion',
-                payload: {
-                    baseUrl,
-                    apiKey,
-                    model,
-                    systemPrompt: 'Ты помощник проверки связи.',
-                    userPrompt: 'Ответь одним словом: ОК'
-                }
-            })) as { success: boolean; content?: string; error?: string };
-
-            if (response?.success) {
-                alert(`✅ Успешно! Модель ${model} ответила: "${response.content}"`);
-            } else {
-                alert(`❌ Ошибка подключения: ${response?.error || 'Нет ответа'}`);
-            }
-        } catch (e) {
-            alert(`❌ Ошибка: ${(e as Error).message}`);
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = `${getIcon('ai', 15)} Проверить подключение`;
-        }
-    }
-
-    private autoResizePrompt(): void {
-        const el = document.getElementById('aiSystemPromptInput') as HTMLTextAreaElement | null;
-        if (!el || el.offsetParent === null) return;
-        el.style.height = 'auto';
-        el.style.height = `${Math.max(260, el.scrollHeight + 4)}px`;
     }
 
     private async updateDbMaintenanceStats(): Promise<void> {
