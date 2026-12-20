@@ -126,4 +126,18 @@ export interface KodeksBatchState {
 
 export type KodeksRegistryMap = Record<string, KodeksCheckResult>;
 
+export type NostroyMemberState = 'active' | 'excluded' | 'not_found';
+
+export interface NostroyCheckResult {
+    inn: string;
+    state: NostroyMemberState;
+    memberId: number | null;
+    sroName: string;
+    sroRegNumber: string;
+    regDate: string;
+    director: string;
+    checkedAt: string;
+}
+
+export type NostroyRegistryMap = Record<string, NostroyCheckResult>;
 

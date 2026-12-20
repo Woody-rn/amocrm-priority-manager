@@ -21,6 +21,8 @@ import { SyncToast } from './sync-toast';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
 import { KODEKS_CONFIG } from '../shared/constants';
 import { attachCallTranscribeButtons } from './call-transcriber';
+import { clearNostroyWidget, renderNostroyWidgetForInn } from './nostroy-widget';
+
 
 class ContentApp {
     private storage = new StorageService();
@@ -224,9 +226,13 @@ class ContentApp {
             this.aiPanel.setLeadId(detailLeadId);
             if (detailLeadId) {
                 void this.syncSingleDealOnOpen(detailLeadId);
+                void this.updateNostroyWidgetForLead(detailLeadId);
+            } else {
+                clearNostroyWidget();
             }
         } else {
             this.aiPanel.destroy();
+            clearNostroyWidget();
         }
 
         if (this.isRefreshing) {
@@ -651,6 +657,18 @@ class ContentApp {
         });
     }
 
+    private async updateNostroyWidgetForLead(leadId: string): Promise<void> {
+        try {
+            let client = await this.storage.getClientByLeadId(leadId);
+            if (!client?.originalCompanyINN) {
+                const fetched = await this.amoApi.fetchSingleDeal(leadId);
+                if (fetched) client = fetched;
+            }
+            await renderNostroyWidgetForInn(client?.originalCompanyINN);
+        } catch (e) {
+            this.diag.warn('Nostroy widget update failed', { leadId, error: e });
+        }
+    }
 }
 
 // ====BOOTSTRAP===============================================

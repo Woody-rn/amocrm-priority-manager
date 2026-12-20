@@ -9,6 +9,11 @@ import {
     handleTranscribeCallRecord,
     type TranscribeCallMessage
 } from './handlers/call-transcribe.handler';
+import {
+    handleNostroyCheckInn,
+    type NostroyCheckMessage
+} from './handlers/nostroy.handler';
+
 
 type MessageHandler = (
     message: Record<string, unknown>,
@@ -40,7 +45,13 @@ const ACTION_HANDLERS: Record<string, MessageHandler> = {
         return startKodeksBatch(inns, silent);
     },
 
-    kodeksStopBatch: () => stopKodeksBatch()
+    kodeksStopBatch: () => stopKodeksBatch(),
+
+    nostroyCheckInn: (msg) => {
+        const typed = msg as unknown as NostroyCheckMessage;
+        return handleNostroyCheckInn(typed.inn, Boolean(typed.force));
+    },
+
 };
 
 chrome.runtime.onMessage.addListener((incomingMessage, sender, sendResponse) => {
