@@ -42,7 +42,8 @@ export const STORAGE_KEYS = {
     lastKodeksSyncAt: 'lastKodeksSyncAt',
     showKodeksInTodo: 'showKodeksInTodo',
     kodeksBatchState: 'kodeksBatchState',
-    nostroyRegistry: 'nostroyRegistry'
+    nostroyRegistry: 'nostroyRegistry',
+    noprizRegistry: 'noprizRegistry'
 } as const;
 
 

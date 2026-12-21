@@ -141,3 +141,17 @@ export interface NostroyCheckResult {
 
 export type NostroyRegistryMap = Record<string, NostroyCheckResult>;
 
+export type NoprizMemberState = 'active' | 'excluded' | 'not_found';
+
+export interface NoprizCheckResult {
+    inn: string;
+    state: NoprizMemberState;
+    memberId: number | null;
+    sroName: string;
+    sroRegNumber: string;
+    regDate: string;
+    director: string;
+    checkedAt: string;
+}
+
+export type NoprizRegistryMap = Record<string, NoprizCheckResult>;

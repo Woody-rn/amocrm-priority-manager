@@ -4,6 +4,7 @@ import { getIcon } from '../shared/icons';
 const WIDGET_ID = 'amo-nostroy-sro-widget';
 const NOSTROY_LIST_URL =
     'https://' + 'reestr.nostroy.ru' + '/sro/all/member/list/';
+
 let lastCheckedInn = '';
 
 export function clearNostroyWidget(): void {
@@ -91,7 +92,7 @@ function renderCard(
     }
 
     const portalUrl = result.memberId
-        ? 'https://reestr.nostroy.ru/member/' + result.memberId
+        ? 'https://' + 'reestr.nostroy.ru/member/' + result.memberId
         : NOSTROY_LIST_URL;
 
     let statusBadge = `<span class="amo-nostroy-pill amo-nostroy-pill--muted">Не состоит в НОСТРОЙ</span>`;
@@ -113,6 +114,9 @@ function renderCard(
             : '';
 
     const checkedDate = new Date(result.checkedAt).toLocaleDateString('ru-RU');
+    const linkTitle = result.memberId
+        ? 'Открыть карточку в реестре НОСТРОЙ'
+        : 'Открыть реестр (ИНН скопируется в буфер обмена)';
 
     el.innerHTML = `
         <div class="amo-nostroy-widget__header">
@@ -125,7 +129,7 @@ function renderCard(
         ${detailsHtml}
         <div class="amo-nostroy-widget__footer">
             <span class="amo-nostroy-widget__date">Проверено: ${checkedDate}</span>
-            <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link">
+            <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link" title="${linkTitle}">
                 Открыть в реестре ${getIcon('externalLink', 11)}
             </a>
         </div>
@@ -135,6 +139,10 @@ function renderCard(
         e.preventDefault();
         e.stopPropagation();
         void renderNostroyWidgetForInn(inn, true);
+    });
+
+    el.querySelector('.amo-nostroy-widget__link')?.addEventListener('click', () => {
+        void navigator.clipboard.writeText(inn).catch(() => {});
     });
 }
 

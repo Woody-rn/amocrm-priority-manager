@@ -13,6 +13,11 @@ import {
     handleNostroyCheckInn,
     type NostroyCheckMessage
 } from './handlers/nostroy.handler';
+import {
+    handleNoprizCheckInn,
+    type NoprizCheckMessage
+} from './handlers/nopriz.handler';
+
 
 
 type MessageHandler = (
@@ -50,6 +55,10 @@ const ACTION_HANDLERS: Record<string, MessageHandler> = {
     nostroyCheckInn: (msg) => {
         const typed = msg as unknown as NostroyCheckMessage;
         return handleNostroyCheckInn(typed.inn, Boolean(typed.force));
+    },
+    noprizCheckInn: (msg) => {
+        const typed = msg as unknown as NoprizCheckMessage;
+        return handleNoprizCheckInn(typed.inn, Boolean(typed.force));
     },
 
 };

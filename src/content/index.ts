@@ -22,6 +22,8 @@ import { KodeksStorageService } from '../shared/kodeks-storage.service';
 import { KODEKS_CONFIG } from '../shared/constants';
 import { attachCallTranscribeButtons } from './call-transcriber';
 import { clearNostroyWidget, renderNostroyWidgetForInn } from './nostroy-widget';
+import { clearNoprizWidget, renderNoprizWidgetForInn } from './nopriz-widget';
+
 
 
 class ContentApp {
@@ -222,17 +224,20 @@ class ContentApp {
         attachCallTranscribeButtons();
 
         if (textarea) {
-            const detailLeadId = extractLeadIdFromElement(textarea);
+            const urlLeadId = location.href.match(/\/leads\/detail\/(\d+)/)?.[1] || null;
+            const detailLeadId = urlLeadId || extractLeadIdFromElement(textarea);
             this.aiPanel.setLeadId(detailLeadId);
             if (detailLeadId) {
                 void this.syncSingleDealOnOpen(detailLeadId);
-                void this.updateNostroyWidgetForLead(detailLeadId);
+                void this.updateSroWidgetsForLead(detailLeadId);
             } else {
                 clearNostroyWidget();
+                clearNoprizWidget();
             }
         } else {
             this.aiPanel.destroy();
             clearNostroyWidget();
+            clearNoprizWidget();
         }
 
         if (this.isRefreshing) {
@@ -450,6 +455,8 @@ class ContentApp {
 
         this.domObserver?.disconnect();
         this.highlighter.clearAll();
+        clearNostroyWidget();
+        clearNoprizWidget();
 
         setTimeout(() => {
             void this.refresh();
@@ -657,16 +664,24 @@ class ContentApp {
         });
     }
 
-    private async updateNostroyWidgetForLead(leadId: string): Promise<void> {
+    private async updateSroWidgetsForLead(leadId: string): Promise<void> {
         try {
             let client = await this.storage.getClientByLeadId(leadId);
             if (!client?.originalCompanyINN) {
                 const fetched = await this.amoApi.fetchSingleDeal(leadId);
                 if (fetched) client = fetched;
             }
-            await renderNostroyWidgetForInn(client?.originalCompanyINN);
+
+            const currentUrlLeadId = location.href.match(/\/leads\/detail\/(\d+)/)?.[1];
+            if (currentUrlLeadId && currentUrlLeadId !== leadId) return;
+
+            const inn = client?.originalCompanyINN;
+            await Promise.all([
+                renderNostroyWidgetForInn(inn),
+                renderNoprizWidgetForInn(inn)
+            ]);
         } catch (e) {
-            this.diag.warn('Nostroy widget update failed', { leadId, error: e });
+            this.diag.warn('SRO widgets update failed', { leadId, error: e });
         }
     }
 }
