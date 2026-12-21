@@ -127,7 +127,11 @@ class OptionsApp {
         this.draftHighlightOpacity = settings.highlightOpacity ?? 0.15;
 
         const syncIntervalSelect = document.getElementById('syncIntervalSelect') as HTMLSelectElement;
-        if (syncIntervalSelect) syncIntervalSelect.value = String(settings.syncIntervalHours ?? 12);
+        if (syncIntervalSelect) {
+            const intervalHours = settings.syncIntervalHours ?? 12;
+            syncIntervalSelect.value = String(intervalHours);
+            void this.renderSyncHint(syncIntervalSelect, intervalHours);
+        }
 
         const baseUrlInput = document.getElementById('baseUrlInput') as HTMLInputElement;
         if (baseUrlInput) baseUrlInput.value = settings.baseUrl || window.location.origin;
@@ -293,13 +297,18 @@ class OptionsApp {
         const themeSelect = document.getElementById('themeSelect') as HTMLSelectElement;
         const diagCheckbox = document.getElementById('diagnosticsEnabled') as HTMLInputElement;
         const syncIntervalSelect = document.getElementById('syncIntervalSelect') as HTMLSelectElement;
+        const intervalHours = Number(syncIntervalSelect?.value ?? 12);
 
         await this.settingsService.saveSettings({
             baseUrl: baseUrlInput.value.trim(),
             theme: themeSelect.value as Theme,
             diagnosticsEnabled: diagCheckbox.checked,
-            syncIntervalHours: Number(syncIntervalSelect?.value ?? 12)
+            syncIntervalHours: intervalHours
         });
+
+        if (syncIntervalSelect) {
+            void this.renderSyncHint(syncIntervalSelect, intervalHours);
+        }
 
         this.diag.setEnabled(diagCheckbox.checked);
         await applyTheme();
@@ -335,6 +344,43 @@ class OptionsApp {
         if (!container) return;
         await loadTableSettings();
         renderTable(container, this.statusConfig);
+    }
+    private async renderSyncHint(selectEl: HTMLSelectElement, intervalHours: number): Promise<void> {
+        const res = await chrome.storage.local.get(STORAGE_KEYS.lastApiSyncAt);
+        const lastSync = res[STORAGE_KEYS.lastApiSyncAt] as number | undefined;
+
+        let hintEl = document.getElementById('amoSyncStatusHint');
+        if (!hintEl) {
+            hintEl = document.createElement('div');
+            hintEl.id = 'amoSyncStatusHint';
+            hintEl.style.cssText = 'margin-top: 6px; font-size: 12px; color: var(--text-muted, #64748b);';
+            selectEl.insertAdjacentElement('afterend', hintEl);
+        }
+
+        if (!lastSync) {
+            hintEl.textContent = 'Синхронизация ещё не выполнялась';
+            return;
+        }
+
+        const lastStr = new Date(lastSync).toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        if (intervalHours <= 0) {
+            hintEl.textContent = `Последняя: ${lastStr} · автосинхронизация отключена`;
+            return;
+        }
+
+        const nextMs = lastSync + intervalHours * 60 * 60 * 1000;
+        const nextStr =
+            Date.now() >= nextMs
+                ? 'при следующем открытии amoCRM'
+                : `после ${new Date(nextMs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+
+        hintEl.textContent = `Последняя: ${lastStr} · следующая ${nextStr}`;
     }
 }
 

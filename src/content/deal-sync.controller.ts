@@ -94,7 +94,10 @@ export class DealSyncController {
 
             if (showUi) {
                 this.syncToast.showSuccess(`База готова (${deals.length} сделок). Можно работать!`);
+            } else {
+                this.syncToast.showSuccess(`База amoCRM обновлена (${deals.length} сделок)`, 3000);
             }
+
         } catch (e) {
             this.diag.error('API sync failed', e);
             if (showUi) {
