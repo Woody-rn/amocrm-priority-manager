@@ -1,4 +1,4 @@
-import type { Client, ClientStatus, KodeksCheckResult, KodeksRegistryMap, StatusConfig } from '../shared/types';
+import type { Client, ClientStatus, KodeksRegistryMap, StatusConfig } from '../shared/types';
 import { KODEKS_CONFIG } from '../shared/constants';
 import { STATUS_CONFIG } from '../shared/statuses';
 import { getIcon } from '../shared/icons';
@@ -151,8 +151,6 @@ export class Highlighter {
         const wrapper = document.createElement('span');
         wrapper.className = this.BADGES_WRAPPER_CLASS;
 
-        this.appendKodeksControl(wrapper, client);
-
         const statusBadge = document.createElement('span');
         statusBadge.className = this.BADGE_FIXED_CLASS;
         statusBadge.innerHTML = `${getIcon(config.icon, 12)} <span>${config.fullLabel}</span>`;
@@ -170,129 +168,6 @@ export class Highlighter {
         this.appendAiBadge(wrapper, status, client);
 
         element.insertAdjacentElement('afterend', wrapper);
-    }
-
-    private appendKodeksControl(container: HTMLElement, client: Client | null): void {
-        const inn = client?.originalCompanyINN?.trim();
-        if (!inn || !/^\d{10,12}$/.test(inn)) return;
-
-        const group = document.createElement('span');
-        group.className = 'priority-kodeks-group';
-
-        const record: KodeksCheckResult | undefined = this.kodeksRegistry[inn];
-        const portalUrl = `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(inn)}`;
-
-        const runCheck = async (triggerEl: HTMLElement, fallbackHtml: string) => {
-            if (triggerEl.dataset.loading === '1') return;
-            triggerEl.dataset.loading = '1';
-            triggerEl.classList.add('priority-kodeks-spin');
-
-            try {
-                const res = (await chrome.runtime.sendMessage({
-                    action: 'kodeksCheckInn',
-                    inn
-                })) as {
-                    success: boolean;
-                    result?: KodeksCheckResult;
-                    authRequired?: boolean;
-                    error?: string
-                } | undefined;
-
-                if (!res) {
-                    triggerEl.innerHTML = fallbackHtml;
-                    triggerEl.title = 'Нет ответа от фонового скрипта. Обновите расширение в browser://extensions';
-                    return;
-                }
-
-                if (res.authRequired) {
-                    triggerEl.innerHTML = fallbackHtml;
-                    triggerEl.title = 'Требуется вход на search.kodeks.ru';
-                    window.open(portalUrl, '_blank', 'noopener,noreferrer');
-                    return;
-                }
-
-                if (!res.success) {
-                    triggerEl.innerHTML = fallbackHtml;
-                    triggerEl.title = `Ошибка: ${res.error || 'Не удалось проверить'}`;
-                    console.warn('[Kodeks Check]', res.error);
-                }
-            } catch (err) {
-                triggerEl.innerHTML = fallbackHtml;
-                triggerEl.title = `Ошибка связи: ${(err as Error).message}`;
-                console.warn('[Kodeks Check]', err);
-            } finally {
-                delete triggerEl.dataset.loading;
-                triggerEl.classList.remove('priority-kodeks-spin');
-            }
-        };
-
-        if (!record) {
-            const checkBtn = document.createElement('button');
-            const idleHtml = `${getIcon('search', 11)} <span>Кодекс</span>`;
-            checkBtn.type = 'button';
-            checkBtn.className = 'priority-kodeks-badge priority-kodeks-badge--unchecked';
-            checkBtn.title = `Проверить закрепление ИНН ${inn} на search.kodeks.ru`;
-            checkBtn.innerHTML = idleHtml;
-            checkBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                checkBtn.innerHTML = `${getIcon('loading', 11)} <span>Проверка...</span>`;
-                void runCheck(checkBtn, idleHtml);
-            });
-            group.appendChild(checkBtn);
-            container.appendChild(group);
-            return;
-        }
-
-        const badgeLink = document.createElement('a');
-        badgeLink.href = portalUrl;
-        badgeLink.target = '_blank';
-        badgeLink.rel = 'noopener noreferrer';
-
-        const shortTill = record.till
-            ? record.till.replace(/^(\d{2}\.\d{2})\.\d{2}(\d{2})$/, '$1.$2')
-            : '';
-
-        if (record.state === 'free') {
-            badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--free';
-            badgeLink.innerHTML = `${getIcon('checkCircle', 11)} <span>Свободен</span>`;
-        } else if (record.state === 'assigned_us') {
-            badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--us';
-            const tillLabel = shortTill ? ` до ${shortTill}` : '';
-            const normacsTag = record.rawText.toLowerCase().includes('normacs') ? ' (Норма)' : '';
-            badgeLink.innerHTML = `${getIcon('check', 11)} <span>Наш клиент${normacsTag}${tillLabel}</span>`;
-        } else if (record.state === 'not_found') {
-            badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--not-found';
-            badgeLink.innerHTML = `${getIcon('info', 11)} <span>Не найден</span>`;
-        } else if (record.state === 'stop_list') {
-            badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--stop-list';
-            const tillLabel = shortTill ? ` до ${shortTill}` : '';
-            badgeLink.innerHTML = `${getIcon('statusPassive', 11)} <span>Стоп-лист${tillLabel}</span>`;
-        } else {
-            badgeLink.className = 'priority-kodeks-badge priority-kodeks-badge--other';
-            const tillLabel = shortTill ? ` до ${shortTill}` : '';
-            const normacsTag = record.rawText.toLowerCase().includes('normacs') ? ' (Норма)' : '';
-            badgeLink.innerHTML = `${getIcon('warning', 11)} <span>Занят${normacsTag}${tillLabel}</span>`;
-        }
-
-        const checkedDate = new Date(record.checkedAt).toLocaleString('ru-RU');
-        badgeLink.title = `${record.rawText}${record.partnerName ? `\nДилер: ${record.partnerName}` : ''}${record.till ? `\nДо: ${record.till}` : ''}\nПроверено: ${checkedDate}\nНажмите, чтобы открыть на портале Кодекс`;
-
-        const refreshBtn = document.createElement('button');
-        const refreshIdleHtml = getIcon('reset', 11);
-        refreshBtn.type = 'button';
-        refreshBtn.className = 'priority-kodeks-refresh';
-        refreshBtn.title = 'Перепроверить статус в Кодексе сейчас';
-        refreshBtn.innerHTML = refreshIdleHtml;
-        refreshBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            void runCheck(refreshBtn, refreshIdleHtml);
-        });
-
-        group.appendChild(badgeLink);
-        group.appendChild(refreshBtn);
-        container.appendChild(group);
     }
 
     private addInlineBadge(element: HTMLElement, status: ClientStatus, client: Client | null): void {

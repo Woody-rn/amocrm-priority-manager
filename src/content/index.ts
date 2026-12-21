@@ -23,6 +23,7 @@ import { KODEKS_CONFIG } from '../shared/constants';
 import { attachCallTranscribeButtons } from './call-transcriber';
 import { clearNostroyWidget, renderNostroyWidgetForInn } from './nostroy-widget';
 import { clearNoprizWidget, renderNoprizWidgetForInn } from './nopriz-widget';
+import { clearKodeksWidget, renderKodeksWidgetForInn } from './kodeks-widget';
 
 
 
@@ -130,8 +131,17 @@ class ContentApp {
             if (namespace !== 'local') return;
 
             if (changes[STORAGE_KEYS.kodeksRegistry]) {
-                this.highlighter.setKodeksRegistry(changes[STORAGE_KEYS.kodeksRegistry].newValue || {});
+                const nextRegistry = changes[STORAGE_KEYS.kodeksRegistry].newValue || {};
+                this.highlighter.setKodeksRegistry(nextRegistry);
                 this.render();
+                const currentLeadId = location.href.match(/\/leads\/detail\/(\d+)/)?.[1];
+                if (currentLeadId) {
+                    void this.storage.getClientByLeadId(currentLeadId).then((c) => {
+                        if (c?.originalCompanyINN) {
+                            renderKodeksWidgetForInn(c.originalCompanyINN, nextRegistry);
+                        }
+                    });
+                }
             }
 
             if (changes[STORAGE_KEYS.showKodeksInTodo]) {
@@ -229,13 +239,15 @@ class ContentApp {
             this.aiPanel.setLeadId(detailLeadId);
             if (detailLeadId) {
                 void this.syncSingleDealOnOpen(detailLeadId);
-                void this.updateSroWidgetsForLead(detailLeadId);
+                void this.updateRegistryWidgetsForLead(detailLeadId);
             } else {
+                clearKodeksWidget();
                 clearNostroyWidget();
                 clearNoprizWidget();
             }
         } else {
             this.aiPanel.destroy();
+            clearKodeksWidget();
             clearNostroyWidget();
             clearNoprizWidget();
         }
@@ -455,6 +467,7 @@ class ContentApp {
 
         this.domObserver?.disconnect();
         this.highlighter.clearAll();
+        clearKodeksWidget();
         clearNostroyWidget();
         clearNoprizWidget();
 
@@ -664,7 +677,7 @@ class ContentApp {
         });
     }
 
-    private async updateSroWidgetsForLead(leadId: string): Promise<void> {
+    private async updateRegistryWidgetsForLead(leadId: string): Promise<void> {
         try {
             let client = await this.storage.getClientByLeadId(leadId);
             if (!client?.originalCompanyINN) {
@@ -676,10 +689,14 @@ class ContentApp {
             if (currentUrlLeadId && currentUrlLeadId !== leadId) return;
 
             const inn = client?.originalCompanyINN;
+            const registry = await this.kodeksStorage.getRegistry();
+            renderKodeksWidgetForInn(inn, registry);
+
             await Promise.all([
                 renderNostroyWidgetForInn(inn),
                 renderNoprizWidgetForInn(inn)
             ]);
+
         } catch (e) {
             this.diag.warn('SRO widgets update failed', { leadId, error: e });
         }
