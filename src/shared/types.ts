@@ -157,3 +157,20 @@ export interface NoprizCheckResult {
 }
 
 export type NoprizRegistryMap = Record<string, NoprizCheckResult>;
+
+export type FsaAccreditationState = 'active' | 'suspended' | 'terminated' | 'not_found';
+
+export interface FsaCheckResult {
+    inn: string;
+    state: FsaAccreditationState;
+    recordId: number | null;
+    statusLabel: string;
+    typeLabel: string;
+    regNumber: string;
+    labName: string;
+    regDate: string;
+    scopeDescription: string;
+    checkedAt: string;
+}
+
+export type FsaRegistryMap = Record<string, FsaCheckResult>;

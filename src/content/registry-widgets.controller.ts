@@ -6,6 +6,7 @@ import { DiagnosticsService } from '../shared/diagnostics';
 import { clearKodeksWidget, renderKodeksWidgetForInn } from './kodeks-widget';
 import { clearNostroyWidget, renderNostroyWidgetForInn } from './nostroy-widget';
 import { clearNoprizWidget, renderNoprizWidgetForInn } from './nopriz-widget';
+import { clearFsaWidget, renderFsaWidgetForInn } from './fsa-widget';
 
 export class RegistryWidgetsController {
     private storage = new StorageService();
@@ -18,6 +19,7 @@ export class RegistryWidgetsController {
         clearKodeksWidget();
         clearNostroyWidget();
         clearNoprizWidget();
+        clearFsaWidget();
     }
 
     async updateForLead(leadId: string): Promise<void> {
@@ -37,7 +39,8 @@ export class RegistryWidgetsController {
 
             await Promise.all([
                 renderNostroyWidgetForInn(inn),
-                renderNoprizWidgetForInn(inn)
+                renderNoprizWidgetForInn(inn),
+                renderFsaWidgetForInn(inn)
             ]);
         } catch (e) {
             this.diag.warn('Registry widgets update failed', { leadId, error: e });

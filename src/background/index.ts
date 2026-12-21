@@ -17,6 +17,10 @@ import {
     handleNoprizCheckInn,
     type NoprizCheckMessage
 } from './handlers/nopriz.handler';
+import {
+    handleFsaCheckInn,
+    type FsaCheckMessage
+} from './handlers/fsa.handler';
 
 
 
@@ -60,7 +64,10 @@ const ACTION_HANDLERS: Record<string, MessageHandler> = {
         const typed = msg as unknown as NoprizCheckMessage;
         return handleNoprizCheckInn(typed.inn, Boolean(typed.force));
     },
-
+    fsaCheckInn: (msg) => {
+        const typed = msg as unknown as FsaCheckMessage;
+        return handleFsaCheckInn(typed.inn, Boolean(typed.force));
+    },
 };
 
 chrome.runtime.onMessage.addListener((incomingMessage, sender, sendResponse) => {

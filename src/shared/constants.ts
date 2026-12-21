@@ -43,7 +43,8 @@ export const STORAGE_KEYS = {
     showKodeksInTodo: 'showKodeksInTodo',
     kodeksBatchState: 'kodeksBatchState',
     nostroyRegistry: 'nostroyRegistry',
-    noprizRegistry: 'noprizRegistry'
+    noprizRegistry: 'noprizRegistry',
+    fsaRegistry: 'fsaRegistry'
 } as const;
 
 
