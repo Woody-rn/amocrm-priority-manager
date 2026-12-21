@@ -18,7 +18,6 @@ import { groupListRowsByDate } from './date-grouper';
 import { AiPanel } from './ai-panel';
 import { SyncToast } from './sync-toast';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
-import { KODEKS_CONFIG } from '../shared/constants';
 import { attachCallTranscribeButtons } from './call-transcriber';
 import { DealSyncController } from './deal-sync.controller';
 import { RegistryWidgetsController } from './registry-widgets.controller';
@@ -53,6 +52,8 @@ class ContentApp {
     private quickFilterStatuses: string[] = [];
     private groupTasksByDate = false;
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
+
+    private kodeksScheduleTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Защита от гонок
     private isRefreshing = false;
@@ -151,6 +152,7 @@ class ContentApp {
                 void this.syncAppSettings().then(() => {
                     this.render();
                 });
+                void this.checkAndRunKodeksDailySync();
             }
 
             if (changes[STORAGE_KEYS.highlightedStatuses]) {
@@ -177,6 +179,11 @@ class ContentApp {
     }
 
     private async checkAndRunKodeksDailySync(): Promise<void> {
+        if (this.kodeksScheduleTimer) {
+            clearTimeout(this.kodeksScheduleTimer);
+            this.kodeksScheduleTimer = null;
+        }
+
         const [clients, registry, storageData, settings] = await Promise.all([
             this.storage.getAllClients(),
             this.kodeksStorage.getRegistry(),
@@ -186,11 +193,35 @@ class ContentApp {
 
         if (!settings.kodeksAutoSyncEnabled) return;
 
+        const [hhStr, mmStr] = (settings.kodeksAutoSyncTime || '13:05').split(':');
+        const targetHour = Number(hhStr) || 13;
+        const targetMinute = Number(mmStr) ?? 5;
+
+        const now = new Date();
+        const todayTarget = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
+            targetHour,
+            targetMinute,
+            0,
+            0
+        );
+        const todayTargetMs = todayTarget.getTime();
+
+        if (Date.now() < todayTargetMs) {
+            const delayMs = Math.min(todayTargetMs - Date.now() + 1000, 6 * 60 * 60 * 1000);
+            this.kodeksScheduleTimer = setTimeout(() => {
+                void this.checkAndRunKodeksDailySync();
+            }, delayMs);
+            return;
+        }
+
         const lockUntil = (storageData.kodeksSyncLockUntil as number) || 0;
         if (Date.now() < lockUntil) return;
 
         const lastSync = (storageData[STORAGE_KEYS.lastKodeksSyncAt] as number) || 0;
-        if (Date.now() - lastSync < KODEKS_CONFIG.autoSyncIntervalMs) return;
+        if (lastSync >= todayTargetMs) return;
 
         const innsToCheck = this.kodeksStorage.collectInnsForDailySync(clients, registry);
 

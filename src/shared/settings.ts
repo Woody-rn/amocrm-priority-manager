@@ -27,6 +27,7 @@ export interface AppSettings {
     aiModel: string;
     aiSystemPrompt: string;
     kodeksAutoSyncEnabled: boolean;
+    kodeksAutoSyncTime: string;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -40,7 +41,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     aiApiKey: '',
     aiModel: 'GigaChat-3-Ultra',
     aiSystemPrompt: DEFAULT_AI_SYSTEM_PROMPT,
-    kodeksAutoSyncEnabled: true
+    kodeksAutoSyncEnabled: true,
+    kodeksAutoSyncTime: '13:05',
 };
 
 export class SettingsService {

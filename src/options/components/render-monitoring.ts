@@ -42,13 +42,6 @@ let monitoringStorageListener:
     | ((changes: Record<string, chrome.storage.StorageChange>, namespace: string) => void)
     | null = null;
 
-/** Снять активный слушатель (вызывать при уходе со страницы мониторинга) */
-export function disposeMonitoringListener(): void {
-    if (monitoringStorageListener) {
-        chrome.storage.onChanged.removeListener(monitoringStorageListener);
-        monitoringStorageListener = null;
-    }
-}
 
 export async function renderMonitoring(
     container: HTMLElement,
@@ -126,7 +119,6 @@ export async function renderMonitoring(
     let sortKey: MonitoringSortKey | null =
         currentFilter === 'soon_free' || currentFilter === 'our_expiring' ? 'till' : null;
     let sortAsc = true;
-
     container.innerHTML = `
         <div class="options-card options-card--wide" style="margin-bottom: 20px;">
             <div class="monitoring-header">
@@ -137,10 +129,13 @@ export async function renderMonitoring(
                     </span>
                 </div>
                 <div class="monitoring-header__actions">
-                    <label class="checkbox-label" style="margin-right: 4px; font-size: 13px;">
-                        <input type="checkbox" id="kodeksAutoSyncCheckbox" ${settings.kodeksAutoSyncEnabled ? 'checked' : ''}>
-                        <span>Автопроверка раз в день</span>
-                    </label>
+                    <div style="display: inline-flex; align-items: center; gap: 6px; margin-right: 4px;">
+                        <label class="checkbox-label" style="font-size: 13px; margin: 0;">
+                            <input type="checkbox" id="kodeksAutoSyncCheckbox" ${settings.kodeksAutoSyncEnabled ? 'checked' : ''}>
+                            <span>Автопроверка в</span>
+                        </label>
+                        <input type="time" id="kodeksAutoSyncTimeInput" value="${escapeHtml(settings.kodeksAutoSyncTime || '13:05')}" style="padding: 2px 6px; border: 1px solid var(--border-color, #cbd5e1); border-radius: 5px; font-size: 12.5px; background: var(--bg-card, #fff); color: var(--text-main, #1e293b);">
+                    </div>
                     <button type="button" id="kodeksExportExcelBtn" class="btn btn-small">
                         ${getIcon('download', 14)} Excel
                     </button>
@@ -244,7 +239,6 @@ export async function renderMonitoring(
                 return 90;
         }
     };
-
     const getFilteredRows = () => {
         const q = searchQuery.toLowerCase().trim();
         const list = rows.filter((r) => {
@@ -413,7 +407,6 @@ export async function renderMonitoring(
             });
         });
     };
-
     container.querySelectorAll<HTMLTableCellElement>('th[data-ksort]').forEach((th) => {
         th.addEventListener('click', () => {
             const key = th.dataset.ksort as MonitoringSortKey;
@@ -495,6 +488,18 @@ export async function renderMonitoring(
         const autoEnabled = (e.target as HTMLInputElement).checked;
         await settingsService.saveSettings({ kodeksAutoSyncEnabled: autoEnabled });
     });
+
+    const timeInput = container.querySelector('#kodeksAutoSyncTimeInput') as HTMLInputElement | null;
+    if (timeInput) {
+        timeInput.disabled = !settings.kodeksAutoSyncEnabled;
+    }
+
+    container.querySelector('#kodeksAutoSyncCheckbox')?.addEventListener('change', async (e) => {
+        const autoEnabled = (e.target as HTMLInputElement).checked;
+        if (timeInput) timeInput.disabled = !autoEnabled;
+        await settingsService.saveSettings({ kodeksAutoSyncEnabled: autoEnabled });
+    });
+
 
     const runBtn = container.querySelector('#kodeksRunDueBtn') as HTMLButtonElement | null;
     const recheckFilteredBtn = container.querySelector('#kodeksRecheckFilteredBtn') as HTMLButtonElement | null;
