@@ -16,15 +16,13 @@ import type { IClientExtractor } from './extractors/IClientExtractor';
 import { DiagnosticsService } from '../shared/diagnostics';
 import { groupListRowsByDate } from './date-grouper';
 import { AiPanel } from './ai-panel';
-import { AmoApiService } from '../shared/amo-api.service';
 import { SyncToast } from './sync-toast';
 import { KodeksStorageService } from '../shared/kodeks-storage.service';
 import { KODEKS_CONFIG } from '../shared/constants';
 import { attachCallTranscribeButtons } from './call-transcriber';
-import { clearNostroyWidget, renderNostroyWidgetForInn } from './nostroy-widget';
-import { clearNoprizWidget, renderNoprizWidgetForInn } from './nopriz-widget';
-import { clearKodeksWidget, renderKodeksWidgetForInn } from './kodeks-widget';
-
+import { DealSyncController } from './deal-sync.controller';
+import { RegistryWidgetsController } from './registry-widgets.controller';
+import { AmoApiService } from '../shared/amo-api.service';
 
 
 class ContentApp {
@@ -37,6 +35,7 @@ class ContentApp {
     );
     private diag = new DiagnosticsService('content');
     private aiPanel = new AiPanel();
+    private amoApi = new AmoApiService();
 
     private kodeksStorage = new KodeksStorageService();
 
@@ -45,13 +44,9 @@ class ContentApp {
     private domObserver: MutationObserver | null = null;
     private pageLoaderObserver: MutationObserver | null = null;
 
-    private amoApi = new AmoApiService();
+    private registryWidgets = new RegistryWidgetsController(this.diag);
     private syncToast = new SyncToast();
-    private isApiSyncing = false;
-
-    private lastSingleSyncLeadId: string | null = null;
-    private lastSingleSyncAt = 0;
-
+    private dealSync = new DealSyncController(this.syncToast, this.diag, () => this.refresh());
 
     // Настройки
     private highlightedStatuses: string[] = [];
@@ -78,9 +73,9 @@ class ContentApp {
         await this.createHandle();
         await this.refresh();
         attachCallTranscribeButtons();
-        void this.checkAndRunAutoSync();
         void this.checkAndRunKodeksDailySync();
-        this.setupWindowMessageListener();
+        void this.dealSync.checkAndRunAutoSync();
+        this.dealSync.setupWindowListener();
 
         this.diag.log('Initial refresh done');
         this.startDomObserver();
@@ -134,14 +129,7 @@ class ContentApp {
                 const nextRegistry = changes[STORAGE_KEYS.kodeksRegistry].newValue || {};
                 this.highlighter.setKodeksRegistry(nextRegistry);
                 this.render();
-                const currentLeadId = location.href.match(/\/leads\/detail\/(\d+)/)?.[1];
-                if (currentLeadId) {
-                    void this.storage.getClientByLeadId(currentLeadId).then((c) => {
-                        if (c?.originalCompanyINN) {
-                            renderKodeksWidgetForInn(c.originalCompanyINN, nextRegistry);
-                        }
-                    });
-                }
+                void this.registryWidgets.refreshKodeksForActiveLead(nextRegistry);
             }
 
             if (changes[STORAGE_KEYS.showKodeksInTodo]) {
@@ -238,18 +226,14 @@ class ContentApp {
             const detailLeadId = urlLeadId || extractLeadIdFromElement(textarea);
             this.aiPanel.setLeadId(detailLeadId);
             if (detailLeadId) {
-                void this.syncSingleDealOnOpen(detailLeadId);
-                void this.updateRegistryWidgetsForLead(detailLeadId);
+                void this.dealSync.syncSingleDealOnOpen(detailLeadId);
+                void this.registryWidgets.updateForLead(detailLeadId);
             } else {
-                clearKodeksWidget();
-                clearNostroyWidget();
-                clearNoprizWidget();
+                this.registryWidgets.clearAll();
             }
         } else {
             this.aiPanel.destroy();
-            clearKodeksWidget();
-            clearNostroyWidget();
-            clearNoprizWidget();
+            this.registryWidgets.clearAll();
         }
 
         if (this.isRefreshing) {
@@ -467,9 +451,7 @@ class ContentApp {
 
         this.domObserver?.disconnect();
         this.highlighter.clearAll();
-        clearKodeksWidget();
-        clearNostroyWidget();
-        clearNoprizWidget();
+        this.registryWidgets.clearAll();
 
         setTimeout(() => {
             void this.refresh();
@@ -585,121 +567,6 @@ class ContentApp {
             resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         this.quickPanel.setTheme(resolvedTheme);
-    }
-
-    private async checkAndRunAutoSync(): Promise<void> {
-        const [clients, storageData, settings] = await Promise.all([
-            this.storage.getAllClients(),
-            chrome.storage.local.get([STORAGE_KEYS.lastApiSyncAt, 'amoSyncLockUntil']),
-            this.settingsService.getSettings()
-        ]);
-
-        const lockUntil = (storageData.amoSyncLockUntil as number) || 0;
-        if (Date.now() < lockUntil) return;
-
-        const lastSync = (storageData[STORAGE_KEYS.lastApiSyncAt] as number) || 0;
-        const isInitialLoad = clients.length === 0 || lastSync === 0;
-
-        const intervalHours = settings.syncIntervalHours ?? 12;
-        const intervalMs = intervalHours * 60 * 60 * 1000;
-        const isExpired = intervalHours > 0 && Date.now() - lastSync > intervalMs;
-
-        if (isInitialLoad || isExpired) {
-            await chrome.storage.local.set({ amoSyncLockUntil: Date.now() + 60_000 });
-            try {
-                await this.syncDealsViaApi(false);
-            } finally {
-                await chrome.storage.local.remove('amoSyncLockUntil');
-            }
-        }
-    }
-
-    private async syncSingleDealOnOpen(leadId: string): Promise<void> {
-        // Не дёргаем API повторно для той же сделки чаще раза в 15 секунд
-        if (this.lastSingleSyncLeadId === leadId && Date.now() - this.lastSingleSyncAt < 15_000) {
-            return;
-        }
-        this.lastSingleSyncLeadId = leadId;
-        this.lastSingleSyncAt = Date.now();
-
-        try {
-            // Обновляем только сделки, которые уже есть в вашей базе (чужие Wild не трогаем)
-            const existing = await this.storage.getClientByLeadId(leadId);
-            if (!existing) return;
-
-            const freshDeal = await this.amoApi.fetchSingleDeal(leadId);
-            if (!freshDeal) return;
-
-            // saveNewClients refreshобновит название, воронку, компанию и ИНН только если они изменились,
-            // сохранив ваш статус и результаты ИИ-анализа
-            await this.storage.saveNewClients([freshDeal], false);
-        } catch (e) {
-            this.diag.warn('Single deal sync on open failed', { leadId, error: e });
-        }
-    }
-
-    public async syncDealsViaApi(showUi: boolean): Promise<void> {
-        if (this.isApiSyncing) return;
-        this.isApiSyncing = true;
-
-        try {
-            if (showUi) {
-                this.syncToast.showProgress('Загрузка базы сделок из amoCRM...');
-            }
-
-            const existingClients = await this.storage.getAllClients();
-            const deals = await this.amoApi.fetchAllActiveDeals(existingClients, (msg) => {
-                if (showUi) this.syncToast.showProgress(msg);
-            });
-
-            await this.storage.saveNewClients(deals, true);
-            await chrome.storage.local.set({ [STORAGE_KEYS.lastApiSyncAt]: Date.now() });
-            await this.refresh();
-
-            if (showUi) {
-                this.syncToast.showSuccess(`База готова (${deals.length} сделок). Можно работать!`);
-            }
-        } catch (e) {
-            this.diag.error('API sync failed', e);
-            if (showUi) {
-                this.syncToast.showError(`Ошибка загрузки: ${(e as Error).message}`);
-            }
-        } finally {
-            this.isApiSyncing = false;
-        }
-    }
-
-    private setupWindowMessageListener(): void {
-        window.addEventListener('message', (event) => {
-            if (event.data?.type === 'AMO_MANUAL_SYNC') {
-                void this.syncDealsViaApi(true);
-            }
-        });
-    }
-
-    private async updateRegistryWidgetsForLead(leadId: string): Promise<void> {
-        try {
-            let client = await this.storage.getClientByLeadId(leadId);
-            if (!client?.originalCompanyINN) {
-                const fetched = await this.amoApi.fetchSingleDeal(leadId);
-                if (fetched) client = fetched;
-            }
-
-            const currentUrlLeadId = location.href.match(/\/leads\/detail\/(\d+)/)?.[1];
-            if (currentUrlLeadId && currentUrlLeadId !== leadId) return;
-
-            const inn = client?.originalCompanyINN;
-            const registry = await this.kodeksStorage.getRegistry();
-            renderKodeksWidgetForInn(inn, registry);
-
-            await Promise.all([
-                renderNostroyWidgetForInn(inn),
-                renderNoprizWidgetForInn(inn)
-            ]);
-
-        } catch (e) {
-            this.diag.warn('SRO widgets update failed', { leadId, error: e });
-        }
     }
 }
 
