@@ -68,6 +68,22 @@ function extractFullInfoCards(html: string): KodeksFullInfoDto[] {
     return cards;
 }
 
+async function openKodeksMonitoringTab(inn?: string): Promise<void> {
+    const targetUrl = inn
+        ? `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(inn)}`
+        : `${KODEKS_CONFIG.baseUrl}/monitoring`;
+
+    try {
+        const existingTabs = await chrome.tabs.query({ url: `${KODEKS_CONFIG.baseUrl}/*` });
+        if (existingTabs.length > 0 && existingTabs[0].id !== undefined) {
+            await chrome.tabs.update(existingTabs[0].id, { active: true, url: targetUrl });
+            return;
+        }
+        await chrome.tabs.create({ url: targetUrl });
+    } catch {
+        // Игнорируем сбой открытия вкладки
+    }
+}
 export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResponse> {
     const cleanInn = inn.trim();
     if (!cleanInn) {
@@ -75,13 +91,32 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
     }
 
     const url = `${KODEKS_CONFIG.baseUrl}/monitoring?query=${encodeURIComponent(cleanInn)}`;
-    const res = await fetch(url, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-        }
-    });
+    let res: Response;
+    try {
+        res = await fetch(url, {
+            method: 'GET',
+            credentials: 'include',
+            headers: {
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+            }
+        });
+    } catch {
+        await openKodeksMonitoringTab(cleanInn);
+        return {
+            success: false,
+            authRequired: true,
+            error: 'Требуется вход на search.kodeks.ru'
+        };
+    }
+
+    if (res.status === 401 || res.status === 403 || (res.url && !res.url.includes('/monitoring'))) {
+        await openKodeksMonitoringTab(cleanInn);
+        return {
+            success: false,
+            authRequired: true,
+            error: 'Требуется вход на search.kodeks.ru'
+        };
+    }
 
     if (!res.ok) {
         return { success: false, error: `Ошибка портала Кодекс (HTTP ${res.status}) по адресу: ${url}` };
@@ -91,6 +126,7 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
 
     // Проверяем, авторизован ли пользователь на портале (есть ли форма поиска)
     if (!html.includes('simple-search-form') && !html.includes('side-menu')) {
+        await openKodeksMonitoringTab(cleanInn);
         return {
             success: false,
             authRequired: true,
@@ -146,7 +182,6 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
             c?.status?.instances?.status?.toLowerCase().includes('стоп-лист') ||
             (c?.offices || []).some((o) => o.status?.toLowerCase().includes('стоп-лист'))
     );
-
     // Проверяем закрепление или действующий статус по NormaCS
     const activeNormacsCard = normacsCards.find(
         (c) =>
@@ -238,7 +273,6 @@ export async function startKodeksBatch(
     rawInns: string[],
     silent = false
 ): Promise<{ success: boolean; alreadyRunning?: boolean; total?: number }> {
-
     if (isBatchActive) {
         return { success: true, alreadyRunning: true };
     }
@@ -293,23 +327,20 @@ export async function startKodeksBatch(
             const wasStopped = batchStopRequested;
             batchStopRequested = false;
 
-            if (silent && authRequired) {
-                await setBatchState(null);
-            } else {
-                await setBatchState({
-                    isRunning: false,
-                    total: queue.length,
-                    processed,
-                    currentInn: null,
-                    error: wasStopped ? 'Остановлено пользователем' : lastError,
-                    authRequired,
-                    silent
-                });
+            await setBatchState({
+                isRunning: false,
+                total: queue.length,
+                processed,
+                currentInn: null,
+                error: wasStopped ? 'Остановлено пользователем' : lastError,
+                authRequired,
+                silent
+            });
 
-                setTimeout(() => {
-                    if (!isBatchActive) void setBatchState(null);
-                }, 6000);
-            }
+            const clearDelayMs = authRequired ? 12000 : 6000;
+            setTimeout(() => {
+                if (!isBatchActive) void setBatchState(null);
+            }, clearDelayMs);
         }
     })();
 

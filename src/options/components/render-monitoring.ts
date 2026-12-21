@@ -398,7 +398,6 @@ export async function renderMonitoring(
 
                 if (res?.authRequired) {
                     alert('Авторизуйтесь на портале search.kodeks.ru в соседней вкладке и повторите проверку.');
-                    window.open(`${KODEKS_CONFIG.baseUrl}/monitoring?query=${inn}`, '_blank');
                 } else if (!res?.success) {
                     alert(`Ошибка: ${res?.error || 'Не удалось проверить ИНН'}`);
                 }
@@ -534,7 +533,6 @@ export async function renderMonitoring(
             if (!nextState || !nextState.isRunning) {
                 if (nextState?.authRequired) {
                     alert('Сессия на search.kodeks.ru не активна. Войдите на портал в новой вкладке и запустите проверку снова.');
-                    window.open(`${KODEKS_CONFIG.baseUrl}/monitoring`, '_blank');
                 }
                 void renderMonitoring(container, currentFilter);
             }

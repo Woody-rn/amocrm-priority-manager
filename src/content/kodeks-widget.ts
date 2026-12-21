@@ -78,7 +78,6 @@ function renderCard(
 
             if (res.authRequired) {
                 renderError(host, inn, record, 'Требуется авторизация на search.kodeks.ru');
-                window.open(portalUrl, '_blank', 'noopener,noreferrer');
                 return;
             }
 

@@ -1,5 +1,6 @@
 import type { KodeksBatchState } from '../shared/types';
 import { getIcon } from '../shared/icons';
+import { KODEKS_CONFIG } from '../shared/constants';
 
 export class SyncToast {
     private container: HTMLElement | null = null;
@@ -70,7 +71,7 @@ export class SyncToast {
         } else if (state.error) {
             toast.className = 'amo-sync-toast amo-sync-toast--error';
             const loginLink = state.authRequired
-                ? `<a href="https://kodeks.ru" target="_blank" rel="noopener noreferrer" style="color: #fff; text-decoration: underline; margin-left: 6px; font-weight: 600;">Войти</a>`
+                ? `<a href="${KODEKS_CONFIG.baseUrl}/monitoring" target="_blank" rel="noopener noreferrer" style="color: #fff; text-decoration: underline; margin-left: 6px; font-weight: 600;">Войти</a>`
                 : '';
             toast.innerHTML = `${getIcon('warning', 16)} <span>Кодекс: ${state.error}</span>${loginLink}`;
         }
