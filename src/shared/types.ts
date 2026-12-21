@@ -135,6 +135,7 @@ export interface NostroyCheckResult {
     sroName: string;
     sroRegNumber: string;
     regDate: string;
+    exclusionDate: string;
     director: string;
     checkedAt: string;
 }
@@ -150,6 +151,7 @@ export interface NoprizCheckResult {
     sroName: string;
     sroRegNumber: string;
     regDate: string;
+    exclusionDate: string;
     director: string;
     checkedAt: string;
 }

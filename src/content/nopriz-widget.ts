@@ -116,18 +116,30 @@ function renderCard(
     }
 
     const profileLabel = getProfileLabel(result.sroRegNumber);
+    const hasDetails =
+        result.state !== 'not_found' &&
+        Boolean(profileLabel || result.sroName || result.regDate || result.exclusionDate || result.director);
 
-    const detailsHtml =
-        result.state !== 'not_found'
-            ? `
-            <div class="amo-nostroy-widget__details">
+    const excludedLineHtml =
+        result.state === 'excluded' && result.exclusionDate
+            ? `<div class="amo-nostroy-widget__excluded-date">Дата исключения: <strong>${escapeHtml(result.exclusionDate)}</strong></div>`
+            : '';
+
+    const detailsHtml = hasDetails
+        ? `
+            <div class="amo-nostroy-widget__details" style="display: none;">
                 ${profileLabel ? `<div class="amo-nostroy-widget__row"><strong>Профиль:</strong> ${escapeHtml(profileLabel)}</div>` : ''}
                 ${result.sroName ? `<div class="amo-nostroy-widget__row"><strong>СРО:</strong> ${escapeHtml(result.sroName)}${result.sroRegNumber ? ` (${escapeHtml(result.sroRegNumber)})` : ''}</div>` : ''}
                 ${result.regDate ? `<div class="amo-nostroy-widget__row"><strong>В реестре с:</strong> ${escapeHtml(result.regDate)}</div>` : ''}
+                ${result.state === 'excluded' && result.exclusionDate ? `<div class="amo-nostroy-widget__row"><strong>Исключён:</strong> ${escapeHtml(result.exclusionDate)}</div>` : ''}
                 ${result.director ? `<div class="amo-nostroy-widget__row"><strong>Руководитель:</strong> ${escapeHtml(result.director)}</div>` : ''}
             </div>
         `
-            : '';
+        : '';
+
+    const toggleBtnHtml = hasDetails
+        ? `<button type="button" class="amo-nostroy-widget__toggle" aria-expanded="false">Подробнее ▾</button>`
+        : '';
 
     const checkedDate = new Date(result.checkedAt).toLocaleDateString('ru-RU');
     const linkTitle = result.memberId
@@ -141,15 +153,31 @@ function renderCard(
                 ${getIcon('reset', 13)}
             </button>
         </div>
-        <div class="amo-nostroy-widget__status">${statusBadge}</div>
+        <div class="amo-nostroy-widget__status-row">
+            ${statusBadge}
+            ${toggleBtnHtml}
+        </div>
+        ${excludedLineHtml}
         ${detailsHtml}
-                <div class="amo-nostroy-widget__footer">
+        <div class="amo-nostroy-widget__footer">
             <span class="amo-nostroy-widget__date">Проверено: ${checkedDate}</span>
             <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link" title="${linkTitle}">
                 ${getIcon('externalLink', 13)}
             </a>
         </div>
     `;
+
+    const toggleBtn = el.querySelector<HTMLButtonElement>('.amo-nostroy-widget__toggle');
+    const detailsBox = el.querySelector<HTMLElement>('.amo-nostroy-widget__details');
+    toggleBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!detailsBox) return;
+        const isOpen = detailsBox.style.display !== 'none';
+        detailsBox.style.display = isOpen ? 'none' : 'flex';
+        toggleBtn.setAttribute('aria-expanded', String(!isOpen));
+        toggleBtn.textContent = isOpen ? 'Подробнее ▾' : 'Свернуть ▴';
+    });
 
     el.querySelector('.amo-nostroy-widget__refresh')?.addEventListener('click', (e) => {
         e.preventDefault();

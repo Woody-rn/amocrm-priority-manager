@@ -12,6 +12,9 @@ interface NoprizApiMember {
     inn?: string;
     director?: string;
     registry_registration_date?: string;
+    exclusion_date?: string;
+    registry_exclusion_date?: string;
+    member_status_date?: string;
     member_status?: {
         code?: string;
         title?: string;
@@ -87,6 +90,7 @@ export async function handleNoprizCheckInn(
                 sroName: '',
                 sroRegNumber: '',
                 regDate: '',
+                exclusionDate: '',
                 director: '',
                 checkedAt: new Date().toISOString()
             };
@@ -101,6 +105,11 @@ export async function handleNoprizCheckInn(
         const target = activeMatch || exactMatches[0];
         const isActive = isTrulyActive(target);
 
+        const rawExclusion =
+            target.exclusion_date ||
+            target.registry_exclusion_date ||
+            (!isActive ? target.member_status_date : '');
+
         const result: NoprizCheckResult = {
             inn,
             state: isActive ? 'active' : 'excluded',
@@ -108,6 +117,7 @@ export async function handleNoprizCheckInn(
             sroName: (target.sro?.full_description || '').trim(),
             sroRegNumber: (target.sro?.registration_number || '').trim(),
             regDate: formatIsoDateToRu(target.registry_registration_date),
+            exclusionDate: formatIsoDateToRu(rawExclusion),
             director: (target.director || '').trim(),
             checkedAt: new Date().toISOString()
         };

@@ -1010,3 +1010,32 @@ body.theme-dark .priority-deal-count {
     white-space: nowrap;
     flex-shrink: 0;
 }
+.amo-nostroy-widget__status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.amo-nostroy-widget__toggle {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+}
+
+.amo-nostroy-widget__toggle:hover {
+    background: #eff6ff;
+}
+
+.amo-nostroy-widget__excluded-date {
+    font-size: 11.5px;
+    color: #92400e;
+    font-weight: 500;
+}

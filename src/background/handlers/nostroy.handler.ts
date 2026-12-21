@@ -12,6 +12,9 @@ interface NostroyApiMember {
     inn?: string;
     director?: string;
     registry_registration_date_time_string?: string;
+    exclusion_date?: string;
+    registry_exclusion_date?: string;
+    member_status_date?: string;
     member_status?: {
         id?: number;
         code?: string;
@@ -31,7 +34,8 @@ interface NostroyApiResponse {
 }
 
 const nostroyStorage = new NostroyStorageService();
-const NOSTROY_API_URL = 'https://reestr.nostroy.ru/api/sro/all/member/list';
+const NOSTROY_API_URL =
+    'https://' + 'reestr.nostroy.ru' + '/api/sro/all/member/list';
 
 export async function handleNostroyCheckInn(
     rawInn: string,
@@ -81,6 +85,7 @@ export async function handleNostroyCheckInn(
                 sroName: '',
                 sroRegNumber: '',
                 regDate: '',
+                exclusionDate: '',
                 director: '',
                 checkedAt: new Date().toISOString()
             };
@@ -88,10 +93,15 @@ export async function handleNostroyCheckInn(
             return { success: true, result: notFoundResult };
         }
 
-        // Если компания вступала в СРО несколько раз — берём действующее членство (code === '1')
         const activeMatch = exactMatches.find((m) => String(m.member_status?.code) === '1');
         const target = activeMatch || exactMatches[0];
         const isActive = String(target.member_status?.code) === '1';
+
+        const rawExclusion =
+            target.exclusion_date ||
+            target.registry_exclusion_date ||
+            (!isActive ? target.member_status_date : '') ||
+            '';
 
         const result: NostroyCheckResult = {
             inn,
@@ -100,6 +110,7 @@ export async function handleNostroyCheckInn(
             sroName: (target.sro?.full_description || '').trim(),
             sroRegNumber: (target.sro?.registration_number || '').trim(),
             regDate: (target.registry_registration_date_time_string || '').split(' ')[0] || '',
+            exclusionDate: rawExclusion.split(' ')[0] || '',
             director: (target.director || '').trim(),
             checkedAt: new Date().toISOString()
         };
