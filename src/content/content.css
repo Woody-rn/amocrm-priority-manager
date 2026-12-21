@@ -884,19 +884,25 @@ body.theme-dark .priority-deal-count {
 .amo-nostroy-widget__date,
 .amo-nostroy-widget__muted {
     color: #64748b;
+    white-space: nowrap;
 }
 
 .amo-nostroy-widget__link {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
     color: #2563eb;
     text-decoration: none;
-    font-weight: 500;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .amo-nostroy-widget__link:hover {
-    text-decoration: underline;
+    background: #eff6ff;
+    color: #1d4ed8;
 }
 
 .amo-nostroy-widget__error {

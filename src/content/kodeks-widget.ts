@@ -120,8 +120,8 @@ function renderCard(
             </div>
             <div class="amo-nostroy-widget__footer">
                 <span class="amo-nostroy-widget__date">Ещё не проверялось</span>
-                <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link">
-                    Открыть в Кодексе ${getIcon('externalLink', 11)}
+                <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link" title="Открыть на портале Кодекс">
+                    ${getIcon('externalLink', 13)}
                 </a>
             </div>
         `;
@@ -181,8 +181,8 @@ function renderCard(
         ${detailsHtml}
         <div class="amo-nostroy-widget__footer">
             <span class="amo-nostroy-widget__date">Проверено: ${checkedDate}</span>
-            <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link">
-                Открыть в Кодексе ${getIcon('externalLink', 11)}
+            <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link" title="Открыть на портале Кодекс">
+                ${getIcon('externalLink', 13)}
             </a>
         </div>
     `;

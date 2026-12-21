@@ -155,8 +155,8 @@ function renderInlineTranscriptCard(link: HTMLAnchorElement, text: string): void
             await navigator.clipboard.writeText(textarea.value);
             copyBtn.textContent = 'Скопировано ✓';
             setTimeout(() => {
-                copyBtn.textContent = 'Копировать';
-            }, 1800);
+                card?.remove();
+            }, 450);
         });
 
         card.querySelector('.amo-call-transcript-card__close')?.addEventListener('click', () => {

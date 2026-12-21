@@ -127,10 +127,10 @@ function renderCard(
         </div>
         <div class="amo-nostroy-widget__status">${statusBadge}</div>
         ${detailsHtml}
-        <div class="amo-nostroy-widget__footer">
+                <div class="amo-nostroy-widget__footer">
             <span class="amo-nostroy-widget__date">Проверено: ${checkedDate}</span>
             <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" class="amo-nostroy-widget__link" title="${linkTitle}">
-                Открыть в реестре ${getIcon('externalLink', 11)}
+                ${getIcon('externalLink', 13)}
             </a>
         </div>
     `;
