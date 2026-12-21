@@ -910,3 +910,103 @@ body.theme-dark .priority-deal-count {
     font-size: 11.5px;
     line-height: 1.35;
 }
+/* ====RELATED DEALS POPOVER (+N BADGE)======================= */
+.priority-deal-count {
+    cursor: pointer !important;
+}
+
+.priority-deals-popover {
+    position: fixed;
+    z-index: 2147483647;
+    min-width: 260px;
+    max-width: 380px;
+    padding: 8px;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    animation: fadeInToast 0.14s ease-out;
+}
+
+.priority-deals-popover__header {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    padding: 0 4px 4px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.priority-deals-popover__list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.priority-deals-popover__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+    color: #0f172a;
+    background: #f8fafc;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.priority-deals-popover__item:hover {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.priority-deals-popover__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+
+.priority-deals-popover__name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1d4ed8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.priority-deals-popover__item:hover .priority-deals-popover__name {
+    text-decoration: underline;
+}
+
+.priority-deals-popover__funnel {
+    font-size: 11px;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.priority-deals-popover__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}

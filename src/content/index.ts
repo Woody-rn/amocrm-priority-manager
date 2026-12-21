@@ -296,11 +296,11 @@ class ContentApp {
                 const client = this.resolver.getClient(leadId);
 
                 if (this.quickFilterStatuses.includes(status)) {
-                    const otherDealsCount = client
-                        ? this.resolver.getOtherDealsCount(client, client.directionAndFunnel)
-                        : 0;
+                    const otherDeals = client
+                        ? this.resolver.getOtherDeals(client, client.directionAndFunnel)
+                        : [];
 
-                    this.highlighter.apply(element, status, client, clientName, otherDealsCount, leadId);
+                    this.highlighter.apply(element, status, client, clientName, otherDeals, leadId);
                 } else {
                     this.highlighter.clear(element);
                 }

@@ -5,7 +5,6 @@ import { getIcon } from '../shared/icons';
 import { getAccessibleTextColor, hexToRgba } from '../shared/utils/color-math';
 import type { PageType } from '../shared/constants';
 
-
 // ====HIGHLIGHTER=============================================
 
 export class Highlighter {
@@ -20,8 +19,11 @@ export class Highlighter {
     private kodeksRegistry: KodeksRegistryMap = {};
 
     private pageType: PageType | null = null;
-
     private showKodeksInTodo = true;
+
+    private activePopover: HTMLElement | null = null;
+    private popoverHideTimer: ReturnType<typeof setTimeout> | null = null;
+    private popoverOutsideBound = false;
 
     setPageType(pageType: PageType | null): void {
         this.pageType = pageType;
@@ -48,7 +50,7 @@ export class Highlighter {
         status: ClientStatus,
         client: Client | null,
         clientName: string,
-        otherDealsCount: number = 0,
+        otherDeals: Client[] = [],
         leadId: string | null = null
     ): void {
         this.clear(element);
@@ -71,11 +73,11 @@ export class Highlighter {
         const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
 
         if (isTextarea) {
-            this.addFixedBadgeWithCount(element, status, client, otherDealsCount);
+            this.addFixedBadgeWithCount(element, status, client, otherDeals);
         } else {
             this.addInlineBadge(element, status, client);
-            if (otherDealsCount > 0) {
-                this.addInlineCountBadge(element, otherDealsCount);
+            if (otherDeals.length > 0) {
+                this.addInlineCountBadge(element, otherDeals);
             }
         }
 
@@ -113,6 +115,7 @@ export class Highlighter {
         document.querySelectorAll(`.${this.COUNT_BADGE_CLASS}`).forEach((b) => b.remove());
         document.querySelectorAll(`.${this.BADGES_WRAPPER_CLASS}`).forEach((b) => b.remove());
         document.querySelectorAll('.priority-kodeks-shield').forEach((s) => s.remove());
+        this.hideDealsPopover();
     }
 
     // ====BADGES===============================================
@@ -142,7 +145,7 @@ export class Highlighter {
         element: HTMLElement,
         status: ClientStatus,
         client: Client | null,
-        count: number
+        otherDeals: Client[]
     ): void {
         const config = this.statusConfig[status];
         const parent = element.parentElement;
@@ -157,11 +160,11 @@ export class Highlighter {
         this.applyBadgeColors(statusBadge, status);
         wrapper.appendChild(statusBadge);
 
-        if (count > 0) {
+        if (otherDeals.length > 0) {
             const countBadge = document.createElement('span');
             countBadge.className = this.COUNT_BADGE_CLASS;
-            countBadge.textContent = `+${count}`;
-            countBadge.title = `У этой компании есть ещё ${count} сделок(и) по другому продукту`;
+            countBadge.textContent = `+${otherDeals.length}`;
+            this.attachDealsPopover(countBadge, otherDeals);
             wrapper.appendChild(countBadge);
         }
 
@@ -181,7 +184,6 @@ export class Highlighter {
         element.appendChild(badge);
         this.appendInlineKodeksShield(element, client);
     }
-
     private appendInlineKodeksShield(element: HTMLElement, client: Client | null): void {
         const inn = client?.originalCompanyINN?.trim();
         if (!inn) return;
@@ -245,12 +247,144 @@ export class Highlighter {
         container.appendChild(aiBadge);
     }
 
-    private addInlineCountBadge(element: HTMLElement, count: number): void {
+    private addInlineCountBadge(element: HTMLElement, otherDeals: Client[]): void {
         const badge = document.createElement('span');
         badge.className = this.COUNT_BADGE_CLASS;
-        badge.textContent = `+${count}`;
-        badge.title = `У этой компании есть ещё ${count} сделок(и) по другому продукту`;
+        badge.textContent = `+${otherDeals.length}`;
+        this.attachDealsPopover(badge, otherDeals);
         element.appendChild(badge);
+    }
+
+    private attachDealsPopover(badge: HTMLElement, deals: Client[]): void {
+        if (!this.popoverOutsideBound) {
+            document.addEventListener('click', (e) => {
+                const target = e.target as HTMLElement;
+                if (!target.closest('.priority-deals-popover') && !target.closest(`.${this.COUNT_BADGE_CLASS}`)) {
+                    this.hideDealsPopover();
+                }
+            });
+            window.addEventListener('scroll', () => this.hideDealsPopover(), { passive: true, capture: true });
+            this.popoverOutsideBound = true;
+        }
+
+        const open = (e: Event) => {
+            e.stopPropagation();
+            if (this.popoverHideTimer) {
+                clearTimeout(this.popoverHideTimer);
+                this.popoverHideTimer = null;
+            }
+            this.showDealsPopover(badge, deals);
+        };
+
+        const scheduleClose = () => {
+            if (this.popoverHideTimer) clearTimeout(this.popoverHideTimer);
+            this.popoverHideTimer = setTimeout(() => {
+                this.hideDealsPopover();
+            }, 220);
+        };
+
+        badge.addEventListener('mouseenter', open);
+        badge.addEventListener('click', (e) => {
+            e.preventDefault();
+            open(e);
+        });
+        badge.addEventListener('mouseleave', scheduleClose);
+    }
+
+    private showDealsPopover(anchor: HTMLElement, deals: Client[]): void {
+        this.hideDealsPopover();
+
+        const popover = document.createElement('div');
+        popover.className = 'priority-deals-popover';
+
+        const header = document.createElement('div');
+        header.className = 'priority-deals-popover__header';
+        header.textContent = `Другие сделки компании (${deals.length})`;
+        popover.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'priority-deals-popover__list';
+
+        for (const deal of deals) {
+            const cfg = this.statusConfig[deal.status] || STATUS_CONFIG[deal.status];
+            const textColor = getAccessibleTextColor(cfg.color);
+
+            const item = document.createElement('a');
+            item.className = 'priority-deals-popover__item';
+            item.href = deal.leadUrl || (deal.leadId ? `/leads/detail/${deal.leadId}` : '#');
+            item.target = '_blank';
+            item.rel = 'noopener noreferrer';
+            item.addEventListener('click', (e) => e.stopPropagation());
+
+            const info = document.createElement('div');
+            info.className = 'priority-deals-popover__info';
+
+            const nameEl = document.createElement('div');
+            nameEl.className = 'priority-deals-popover__name';
+            nameEl.textContent = deal.name;
+            nameEl.title = deal.name;
+            info.appendChild(nameEl);
+
+            if (deal.directionAndFunnel) {
+                const funnelEl = document.createElement('div');
+                funnelEl.className = 'priority-deals-popover__funnel';
+                funnelEl.textContent = deal.directionAndFunnel;
+                info.appendChild(funnelEl);
+            }
+
+            const statusEl = document.createElement('span');
+            statusEl.className = 'priority-deals-popover__status';
+            statusEl.style.backgroundColor = cfg.color;
+            statusEl.style.color = textColor;
+            statusEl.innerHTML = `${getIcon(cfg.icon, 11)} <span>${cfg.label}</span>`;
+
+            item.appendChild(info);
+            item.appendChild(statusEl);
+            list.appendChild(item);
+        }
+
+        popover.appendChild(list);
+        document.body.appendChild(popover);
+
+        const rect = anchor.getBoundingClientRect();
+        const popRect = popover.getBoundingClientRect();
+
+        let left = rect.left;
+        if (left + popRect.width > window.innerWidth - 12) {
+            left = Math.max(12, window.innerWidth - popRect.width - 12);
+        }
+
+        let top = rect.bottom + 6;
+        if (top + popRect.height > window.innerHeight - 12 && rect.top > popRect.height + 12) {
+            top = rect.top - popRect.height - 6;
+        }
+
+        popover.style.left = `${left}px`;
+        popover.style.top = `${top}px`;
+
+        popover.addEventListener('mouseenter', () => {
+            if (this.popoverHideTimer) {
+                clearTimeout(this.popoverHideTimer);
+                this.popoverHideTimer = null;
+            }
+        });
+        popover.addEventListener('mouseleave', () => {
+            if (this.popoverHideTimer) clearTimeout(this.popoverHideTimer);
+            this.popoverHideTimer = setTimeout(() => {
+                this.hideDealsPopover();
+            }, 220);
+        });
+
+        this.activePopover = popover;
+    }
+
+    private hideDealsPopover(): void {
+        if (this.popoverHideTimer) {
+            clearTimeout(this.popoverHideTimer);
+            this.popoverHideTimer = null;
+        }
+        this.activePopover?.remove();
+        this.activePopover = null;
     }
 
     private removeBadges(element: HTMLElement): void {

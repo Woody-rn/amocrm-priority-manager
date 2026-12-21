@@ -1,6 +1,6 @@
 import type { Client, ClientStatus } from '../shared/types';
 import type { PageType } from '../shared/constants';
-import type { ClientIndexes } from '../shared/utils/build-client-indexes';
+import { getCompanyGroupKey, type ClientIndexes } from '../shared/utils/build-client-indexes';
 
 // ====STATUS RESOLVER=========================================
 
@@ -34,33 +34,33 @@ export class StatusResolver {
     }
 
     /**
+     * Возвращает список других сделок у этой же компании,
+     * но с другим продуктом (воронкой).
+     */
+    getOtherDeals(client: Client, currentFunnel: string | null): Client[] {
+        if (!client) return [];
+
+        const companyKey = getCompanyGroupKey(client);
+        if (!companyKey) return [];
+
+        const deals = this.indexes.byCompany.get(companyKey);
+        if (!deals) return [];
+
+        const currentProduct = this.extractProduct(currentFunnel);
+
+        return deals.filter((deal) => {
+            if (client.leadId && deal.leadId === client.leadId) return false;
+            const dealProduct = this.extractProduct(deal.directionAndFunnel);
+            return dealProduct !== currentProduct;
+        });
+    }
+
+    /**
      * Возвращает количество других сделок у этой же компании,
      * но с другим продуктом (воронкой).
      */
     getOtherDealsCount(client: Client, currentFunnel: string | null): number {
-        if (!client) return 0;
-
-        let companyKey: string | null = null;
-        if (client.originalCompanyINN) {
-            companyKey = `inn_${client.originalCompanyINN}`;
-        } else if (client.originalCompanyName) {
-            companyKey = `orig_${client.originalCompanyName.toLowerCase().trim()}`;
-        } else if (client.parserCompanyName) {
-            companyKey = `name_${client.parserCompanyName.toLowerCase().trim()}`;
-        }
-
-
-        if (!companyKey) return 0;
-
-        const deals = this.indexes.byCompany.get(companyKey);
-        if (!deals) return 0;
-
-        const currentProduct = this.extractProduct(currentFunnel);
-
-        return deals.filter(deal => {
-            const dealProduct = this.extractProduct(deal.directionAndFunnel);
-            return dealProduct !== currentProduct;
-        }).length;
+        return this.getOtherDeals(client, currentFunnel).length;
     }
 
     /**
