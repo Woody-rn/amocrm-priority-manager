@@ -766,8 +766,8 @@ body.theme-dark .priority-deal-count {
 
 /* ====NOSTROY SRO WIDGET (RIGHT CARD COLUMN)================= */
 .amo-nostroy-widget {
-    margin: 10px 12px;
-    padding: 11px 12px;
+    margin: 8px 10px;
+    padding: 9px 11px;
     border-radius: 8px;
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -777,7 +777,7 @@ body.theme-dark .priority-deal-count {
     color: #1e293b;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
 }
 
 .amo-nostroy-widget__header {
@@ -821,10 +821,11 @@ body.theme-dark .priority-deal-count {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 8px;
+    padding: 3px 7px;
     border-radius: 5px;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .amo-nostroy-pill--us {
@@ -875,10 +876,12 @@ body.theme-dark .priority-deal-count {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding-top: 6px;
+    gap: 6px;
+    padding-top: 4px;
+    margin-top: 0;
     border-top: 1px solid #f1f5f9;
     font-size: 11px;
+    line-height: 1;
 }
 
 .amo-nostroy-widget__date,
@@ -891,8 +894,8 @@ body.theme-dark .priority-deal-count {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
     border-radius: 4px;
     color: #2563eb;
     text-decoration: none;

@@ -67,7 +67,13 @@ function ensureWidgetElement(host: HTMLElement): HTMLElement {
         el = document.createElement('div');
         el.id = WIDGET_ID;
         el.className = 'amo-nostroy-widget';
-        host.prepend(el);
+
+        const kodeksEl = document.getElementById('amo-kodeks-sro-widget');
+        if (kodeksEl) {
+            kodeksEl.insertAdjacentElement('afterend', el);
+        } else {
+            host.prepend(el);
+        }
     }
     return el;
 }
