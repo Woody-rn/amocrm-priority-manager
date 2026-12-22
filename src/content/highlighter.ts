@@ -1,4 +1,5 @@
 import type { Client, ClientStatus, KodeksRegistryMap, StatusConfig } from '../shared/types';
+import type { ColleagueDealInfo } from '../shared/amo-api.service';
 import { KODEKS_CONFIG } from '../shared/constants';
 import { STATUS_CONFIG } from '../shared/statuses';
 import { getIcon } from '../shared/icons';
@@ -51,7 +52,8 @@ export class Highlighter {
         client: Client | null,
         clientName: string,
         otherDeals: Client[] = [],
-        leadId: string | null = null
+        leadId: string | null = null,
+        colleagueDeals: ColleagueDealInfo[] = []
     ): void {
         this.clear(element);
 
@@ -73,11 +75,11 @@ export class Highlighter {
         const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
 
         if (isTextarea) {
-            this.addFixedBadgeWithCount(element, status, client, otherDeals);
+            this.addFixedBadgeWithCount(element, status, client, otherDeals, colleagueDeals);
         } else {
             this.addInlineBadge(element, status, client);
-            if (otherDeals.length > 0) {
-                this.addInlineCountBadge(element, otherDeals);
+            if (otherDeals.length > 0 || colleagueDeals.length > 0) {
+                this.addInlineCountBadge(element, otherDeals, colleagueDeals);
             }
         }
 
@@ -117,7 +119,6 @@ export class Highlighter {
         document.querySelectorAll('.priority-kodeks-shield').forEach((s) => s.remove());
         this.hideDealsPopover();
     }
-
     // ====BADGES===============================================
 
     private applyBadgeColors(badge: HTMLElement, status: ClientStatus): void {
@@ -145,7 +146,8 @@ export class Highlighter {
         element: HTMLElement,
         status: ClientStatus,
         client: Client | null,
-        otherDeals: Client[]
+        otherDeals: Client[],
+        colleagueDeals: ColleagueDealInfo[] = []
     ): void {
         const config = this.statusConfig[status];
         const parent = element.parentElement;
@@ -160,11 +162,17 @@ export class Highlighter {
         this.applyBadgeColors(statusBadge, status);
         wrapper.appendChild(statusBadge);
 
-        if (otherDeals.length > 0) {
+        const totalCount = otherDeals.length + colleagueDeals.length;
+        if (totalCount > 0) {
             const countBadge = document.createElement('span');
             countBadge.className = this.COUNT_BADGE_CLASS;
-            countBadge.textContent = `+${otherDeals.length}`;
-            this.attachDealsPopover(countBadge, otherDeals);
+            countBadge.textContent = `+${totalCount}`;
+            if (colleagueDeals.length > 0) {
+                countBadge.style.setProperty('background-color', '#ede9fe', 'important');
+                countBadge.style.setProperty('color', '#5b21b6', 'important');
+                countBadge.style.setProperty('border', '1px solid #c4b5fd', 'important');
+            }
+            this.attachDealsPopover(countBadge, otherDeals, colleagueDeals);
             wrapper.appendChild(countBadge);
         }
 
@@ -184,6 +192,7 @@ export class Highlighter {
         element.appendChild(badge);
         this.appendInlineKodeksShield(element, client);
     }
+
     private appendInlineKodeksShield(element: HTMLElement, client: Client | null): void {
         const inn = client?.originalCompanyINN?.trim();
         if (!inn) return;
@@ -247,15 +256,22 @@ export class Highlighter {
         container.appendChild(aiBadge);
     }
 
-    private addInlineCountBadge(element: HTMLElement, otherDeals: Client[]): void {
+    private addInlineCountBadge(
+        element: HTMLElement,
+        otherDeals: Client[],
+        colleagueDeals: ColleagueDealInfo[] = []
+    ): void {
         const badge = document.createElement('span');
         badge.className = this.COUNT_BADGE_CLASS;
-        badge.textContent = `+${otherDeals.length}`;
-        this.attachDealsPopover(badge, otherDeals);
+        badge.textContent = `+${otherDeals.length + colleagueDeals.length}`;
+        this.attachDealsPopover(badge, otherDeals, colleagueDeals);
         element.appendChild(badge);
     }
-
-    private attachDealsPopover(badge: HTMLElement, deals: Client[]): void {
+    private attachDealsPopover(
+        badge: HTMLElement,
+        deals: Client[],
+        colleagueDeals: ColleagueDealInfo[] = []
+    ): void {
         if (!this.popoverOutsideBound) {
             document.addEventListener('click', (e) => {
                 const target = e.target as HTMLElement;
@@ -273,7 +289,7 @@ export class Highlighter {
                 clearTimeout(this.popoverHideTimer);
                 this.popoverHideTimer = null;
             }
-            this.showDealsPopover(badge, deals);
+            this.showDealsPopover(badge, deals, colleagueDeals);
         };
 
         const scheduleClose = () => {
@@ -291,59 +307,112 @@ export class Highlighter {
         badge.addEventListener('mouseleave', scheduleClose);
     }
 
-    private showDealsPopover(anchor: HTMLElement, deals: Client[]): void {
+    private showDealsPopover(
+        anchor: HTMLElement,
+        deals: Client[],
+        colleagueDeals: ColleagueDealInfo[] = []
+    ): void {
         this.hideDealsPopover();
 
         const popover = document.createElement('div');
         popover.className = 'priority-deals-popover';
 
-        const header = document.createElement('div');
-        header.className = 'priority-deals-popover__header';
-        header.textContent = `Другие сделки компании (${deals.length})`;
-        popover.appendChild(header);
+        if (deals.length > 0) {
+            const header = document.createElement('div');
+            header.className = 'priority-deals-popover__header';
+            header.textContent = `Другие ваши сделки (${deals.length})`;
+            popover.appendChild(header);
 
-        const list = document.createElement('div');
-        list.className = 'priority-deals-popover__list';
+            const list = document.createElement('div');
+            list.className = 'priority-deals-popover__list';
 
-        for (const deal of deals) {
-            const cfg = this.statusConfig[deal.status] || STATUS_CONFIG[deal.status];
-            const textColor = getAccessibleTextColor(cfg.color);
+            for (const deal of deals) {
+                const cfg = this.statusConfig[deal.status] || STATUS_CONFIG[deal.status];
+                const textColor = getAccessibleTextColor(cfg.color);
 
-            const item = document.createElement('a');
-            item.className = 'priority-deals-popover__item';
-            item.href = deal.leadUrl || (deal.leadId ? `/leads/detail/${deal.leadId}` : '#');
-            item.target = '_blank';
-            item.rel = 'noopener noreferrer';
-            item.addEventListener('click', (e) => e.stopPropagation());
+                const item = document.createElement('a');
+                item.className = 'priority-deals-popover__item';
+                item.href = deal.leadUrl || (deal.leadId ? `/leads/detail/${deal.leadId}` : '#');
+                item.target = '_blank';
+                item.rel = 'noopener noreferrer';
+                item.addEventListener('click', (e) => e.stopPropagation());
 
-            const info = document.createElement('div');
-            info.className = 'priority-deals-popover__info';
+                const info = document.createElement('div');
+                info.className = 'priority-deals-popover__info';
 
-            const nameEl = document.createElement('div');
-            nameEl.className = 'priority-deals-popover__name';
-            nameEl.textContent = deal.name;
-            nameEl.title = deal.name;
-            info.appendChild(nameEl);
+                const nameEl = document.createElement('div');
+                nameEl.className = 'priority-deals-popover__name';
+                nameEl.textContent = deal.name;
+                nameEl.title = deal.name;
+                info.appendChild(nameEl);
 
-            if (deal.directionAndFunnel) {
-                const funnelEl = document.createElement('div');
-                funnelEl.className = 'priority-deals-popover__funnel';
-                funnelEl.textContent = deal.directionAndFunnel;
-                info.appendChild(funnelEl);
+                if (deal.directionAndFunnel) {
+                    const funnelEl = document.createElement('div');
+                    funnelEl.className = 'priority-deals-popover__funnel';
+                    funnelEl.textContent = deal.directionAndFunnel;
+                    info.appendChild(funnelEl);
+                }
+
+                const statusEl = document.createElement('span');
+                statusEl.className = 'priority-deals-popover__status';
+                statusEl.style.backgroundColor = cfg.color;
+                statusEl.style.color = textColor;
+                statusEl.innerHTML = `${getIcon(cfg.icon, 11)} <span>${cfg.label}</span>`;
+
+                item.appendChild(info);
+                item.appendChild(statusEl);
+                list.appendChild(item);
             }
 
-            const statusEl = document.createElement('span');
-            statusEl.className = 'priority-deals-popover__status';
-            statusEl.style.backgroundColor = cfg.color;
-            statusEl.style.color = textColor;
-            statusEl.innerHTML = `${getIcon(cfg.icon, 11)} <span>${cfg.label}</span>`;
-
-            item.appendChild(info);
-            item.appendChild(statusEl);
-            list.appendChild(item);
+            popover.appendChild(list);
         }
 
-        popover.appendChild(list);
+        if (colleagueDeals.length > 0) {
+            const cHeader = document.createElement('div');
+            cHeader.className = 'priority-deals-popover__header';
+            if (deals.length > 0) cHeader.style.marginTop = '4px';
+            cHeader.textContent = `Активные сделки коллег (${colleagueDeals.length})`;
+            popover.appendChild(cHeader);
+
+            const cList = document.createElement('div');
+            cList.className = 'priority-deals-popover__list';
+
+            for (const deal of colleagueDeals) {
+                const item = document.createElement('a');
+                item.className = 'priority-deals-popover__item';
+                item.href = deal.leadUrl;
+                item.target = '_blank';
+                item.rel = 'noopener noreferrer';
+                item.addEventListener('click', (e) => e.stopPropagation());
+
+                const info = document.createElement('div');
+                info.className = 'priority-deals-popover__info';
+
+                const nameEl = document.createElement('div');
+                nameEl.className = 'priority-deals-popover__name';
+                nameEl.textContent = deal.name;
+                nameEl.title = deal.name;
+                info.appendChild(nameEl);
+
+                const subEl = document.createElement('div');
+                subEl.className = 'priority-deals-popover__funnel';
+                subEl.textContent = deal.directionAndFunnel;
+                info.appendChild(subEl);
+
+                const badgeEl = document.createElement('span');
+                badgeEl.className = 'priority-deals-popover__status';
+                badgeEl.style.backgroundColor = '#ede9fe';
+                badgeEl.style.color = '#5b21b6';
+                badgeEl.textContent = 'Коллега';
+
+                item.appendChild(info);
+                item.appendChild(badgeEl);
+                cList.appendChild(item);
+            }
+
+            popover.appendChild(cList);
+        }
+
         document.body.appendChild(popover);
 
         const rect = anchor.getBoundingClientRect();

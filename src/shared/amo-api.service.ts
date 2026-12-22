@@ -2,6 +2,13 @@ import type { Client } from './types';
 import { createClient } from './storage';
 import { parseClientName, extractParserCompanyName } from './utils/parsers';
 
+export interface ColleagueDealInfo {
+    leadId: string;
+    name: string;
+    leadUrl: string;
+    directionAndFunnel: string;
+}
+
 interface AmoCustomFieldValue {
     field_id: number;
     values?: Array<{ value?: string | number | null }>;
@@ -12,8 +19,10 @@ interface AmoLeadDto {
     name: string;
     pipeline_id: number;
     status_id: number;
+    responsible_user_id?: number;
     _embedded?: {
         companies?: Array<{ id: number }>;
+        contacts?: Array<{ id: number }>;
     };
 }
 
@@ -39,14 +48,13 @@ interface AmoTaskDto {
 export class AmoApiService {
     private readonly INN_FIELD_ID = 1699317;
     private readonly CLOSED_STATUS_IDS = new Set([142, 143]);
+    private readonly colleagueDealsCache = new Map<string, { at: number; deals: ColleagueDealInfo[] }>();
+    private readonly COLLEAGUE_CACHE_TTL_MS = 10 * 60 * 1000;
 
     private sleep(ms: number): Promise<void> {
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
-    /**
-     * Получает ID текущего авторизованного пользователя amoCRM.
-     */
     async getCurrentUserId(): Promise<number> {
         const res = await fetch('/api/v4/account');
         if (!res.ok) {
@@ -59,14 +67,6 @@ export class AmoApiService {
         return data.current_user_id;
     }
 
-    /**
-     * Полная синхронизация активных сделок:
-     * 1) Все активные сделки, где текущий пользователь — ответственный;
-     * 2) Сделки коллег, по которым на текущего пользователя стоят открытые задачи;
-     * 3) Проверка остальных сделок из локальной БД (включая бывшие Wild):
-     *    - если сделка ещё в работе в amoCRM — она остаётся активной и обновляется;
-     *    - если сделка закрыта (142/143) или удалена в amoCRM — помечается как isInactive.
-     */
     async fetchAllActiveDeals(
         existingClients: Client[] = [],
         onProgress?: (message: string) => void
@@ -79,7 +79,6 @@ export class AmoApiService {
 
         const activeLeadsMap = new Map<number, AmoLeadDto>();
 
-        // 1. Загружаем все активные сделки текущего ответственного
         let page = 1;
         while (true) {
             const url = `/api/v4/leads?filter[responsible_user_id][]=${userId}&with=companies&limit=250&page=${page}`;
@@ -107,16 +106,13 @@ export class AmoApiService {
             await this.sleep(250);
         }
 
-        // 2. Собираем ID сделок из открытых задач текущего пользователя (в т.ч. по сделкам коллег)
         onProgress?.('Проверяем открытые задачи...');
         const taskLeadIds = await this.fetchOpenTaskLeadIds(userId);
 
-        // 3. Собираем ID всех существующих сделок из локальной БД (включая бывшие Wild)
         const localLeadIds = existingClients
             .map((c) => Number(c.leadId))
             .filter((id) => Number.isFinite(id) && id > 0);
 
-        // Объединяем дополнительные ID, которых не было в списке ответственного
         const extraIdsToVerify = Array.from(
             new Set([...taskLeadIds, ...localLeadIds])
         ).filter((id) => !activeLeadsMap.has(id));
@@ -125,7 +121,6 @@ export class AmoApiService {
             onProgress?.(`Проверяем ещё ${extraIdsToVerify.length} сделок из задач и базы...`);
             const extraLeads = await this.fetchLeadsByIds(extraIdsToVerify);
             for (const lead of extraLeads) {
-                // Если сделка в amoCRM не закрыта — оставляем её активной!
                 if (!this.CLOSED_STATUS_IDS.has(lead.status_id)) {
                     activeLeadsMap.set(lead.id, lead);
                 }
@@ -134,7 +129,6 @@ export class AmoApiService {
 
         const allActiveLeads = Array.from(activeLeadsMap.values());
 
-        // 4. Загружаем реквизиты всех привязанных компаний
         const companyIds = Array.from(
             new Set(allActiveLeads.flatMap((l) => (l._embedded?.companies || []).map((c) => c.id)))
         );
@@ -168,10 +162,6 @@ export class AmoApiService {
             });
         });
     }
-
-    /**
-     * Возвращает ID сделок, по которым на пользователя назначены незавершённые задачи.
-     */
     private async fetchOpenTaskLeadIds(userId: number): Promise<number[]> {
         const ids = new Set<number>();
         let page = 1;
@@ -198,9 +188,6 @@ export class AmoApiService {
         return Array.from(ids);
     }
 
-    /**
-     * Пакетно загружает сделки по списку их ID (по 250 штук за запрос).
-     */
     private async fetchLeadsByIds(ids: number[]): Promise<AmoLeadDto[]> {
         const result: AmoLeadDto[] = [];
         if (ids.length === 0) return result;
@@ -280,9 +267,6 @@ export class AmoApiService {
         return result;
     }
 
-    /**
-     * Точечно загружает одну сделку с компанией и воронкой (для новых Wild-сделок).
-     */
     async fetchSingleDeal(leadId: string): Promise<Client | null> {
         const res = await fetch(`/api/v4/leads/${leadId}?with=companies`);
         if (!res.ok) return null;
@@ -315,5 +299,78 @@ export class AmoApiService {
             aiScore: null,
             aiLastAnalyzedAt: null
         });
+    }
+
+    async fetchColleagueDealsForLead(leadId: string): Promise<ColleagueDealInfo[]> {
+        try {
+            const leadRes = await fetch(`/api/v4/leads/${leadId}?with=companies,contacts`);
+            if (!leadRes.ok) return [];
+
+            const currentLead = (await leadRes.json()) as AmoLeadDto;
+            let companyId = currentLead._embedded?.companies?.[0]?.id;
+
+            if (!companyId && currentLead._embedded?.contacts?.[0]?.id) {
+                const contactId = currentLead._embedded.contacts[0].id;
+                const cRes = await fetch(`/api/v4/contacts/${contactId}?with=companies`);
+                if (cRes.ok) {
+                    const cData = (await cRes.json()) as {
+                        _embedded?: { companies?: Array<{ id: number }> };
+                    };
+                    companyId = cData._embedded?.companies?.[0]?.id;
+                }
+            }
+
+            if (!companyId) return [];
+
+            const cacheKey = String(companyId);
+            const cached = this.colleagueDealsCache.get(cacheKey);
+            if (cached && Date.now() - cached.at < this.COLLEAGUE_CACHE_TTL_MS) {
+                return cached.deals.filter((d) => d.leadId !== String(leadId));
+            }
+
+            const compRes = await fetch(`/api/v4/companies/${companyId}?with=leads`);
+            if (!compRes.ok) return [];
+
+            const compData = (await compRes.json()) as {
+                _embedded?: { leads?: Array<{ id: number }> };
+            };
+            const allCompanyLeadIds = (compData._embedded?.leads || [])
+                .map((l) => l.id)
+                .filter((id) => id && String(id) !== String(leadId));
+
+            if (allCompanyLeadIds.length === 0) {
+                this.colleagueDealsCache.set(cacheKey, { at: Date.now(), deals: [] });
+                return [];
+            }
+
+            const [currentUserId, leads, { pipelineMap, statusMap }] = await Promise.all([
+                this.getCurrentUserId(),
+                this.fetchLeadsByIds(allCompanyLeadIds),
+                this.fetchPipelines()
+            ]);
+
+            const colleagueDeals: ColleagueDealInfo[] = leads
+                .filter(
+                    (l) =>
+                        !this.CLOSED_STATUS_IDS.has(l.status_id) &&
+                        l.responsible_user_id !== undefined &&
+                        l.responsible_user_id !== currentUserId
+                )
+                .map((l) => {
+                    const pipeName = pipelineMap.get(l.pipeline_id) || 'Воронка';
+                    const stageName = statusMap.get(l.status_id) || 'Этап';
+                    return {
+                        leadId: String(l.id),
+                        name: parseClientName(l.name) || l.name,
+                        leadUrl: `/leads/detail/${l.id}`,
+                        directionAndFunnel: `${pipeName}: ${stageName}`
+                    };
+                });
+
+            this.colleagueDealsCache.set(cacheKey, { at: Date.now(), deals: colleagueDeals });
+            return colleagueDeals;
+        } catch {
+            return [];
+        }
     }
 }

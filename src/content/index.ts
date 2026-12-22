@@ -21,8 +21,7 @@ import { KodeksStorageService } from '../shared/kodeks-storage.service';
 import { attachCallTranscribeButtons } from './call-transcriber';
 import { DealSyncController } from './deal-sync.controller';
 import { RegistryWidgetsController } from './registry-widgets.controller';
-import { AmoApiService } from '../shared/amo-api.service';
-
+import { AmoApiService, type ColleagueDealInfo } from '../shared/amo-api.service';
 
 class ContentApp {
     private storage = new StorageService();
@@ -54,6 +53,7 @@ class ContentApp {
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
 
     private kodeksScheduleTimer: ReturnType<typeof setTimeout> | null = null;
+    private colleagueDealsByLead = new Map<string, ColleagueDealInfo[]>();
 
     // Защита от гонок
     private isRefreshing = false;
@@ -94,7 +94,6 @@ class ContentApp {
 
         this.diag.log('INIT complete');
     }
-
     // ====SETTINGS & THEME=====================================
 
     private async loadStatusConfig(): Promise<void> {
@@ -245,7 +244,6 @@ class ContentApp {
             await chrome.storage.local.remove('kodeksSyncLockUntil');
         }
     }
-
     // ====REFRESH==============================================
 
     private async refresh(): Promise<void> {
@@ -259,6 +257,7 @@ class ContentApp {
             if (detailLeadId) {
                 void this.dealSync.syncSingleDealOnOpen(detailLeadId);
                 void this.registryWidgets.updateForLead(detailLeadId);
+                void this.loadColleagueDealsForDetail(detailLeadId);
             } else {
                 this.registryWidgets.clearAll();
             }
@@ -303,6 +302,18 @@ class ContentApp {
         }
     }
 
+    private async loadColleagueDealsForDetail(leadId: string): Promise<void> {
+        const colleagueDeals = await this.amoApi.fetchColleagueDealsForLead(leadId);
+        this.colleagueDealsByLead.set(leadId, colleagueDeals);
+
+        const currentUrlLeadId = location.href.match(/\/leads\/detail\/(\d+)/)?.[1];
+        if (currentUrlLeadId && currentUrlLeadId !== leadId) return;
+
+        if (colleagueDeals.length > 0) {
+            this.render();
+        }
+    }
+
     private render(attempt = 0): void {
         if (!this.extractor || !this.resolver) return;
 
@@ -330,8 +341,19 @@ class ContentApp {
                     const otherDeals = client
                         ? this.resolver.getOtherDeals(client, client.directionAndFunnel)
                         : [];
+                    const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
+                    const colleagueDeals =
+                        isTextarea && leadId ? this.colleagueDealsByLead.get(leadId) || [] : [];
 
-                    this.highlighter.apply(element, status, client, clientName, otherDeals, leadId);
+                    this.highlighter.apply(
+                        element,
+                        status,
+                        client,
+                        clientName,
+                        otherDeals,
+                        leadId,
+                        colleagueDeals
+                    );
                 } else {
                     this.highlighter.clear(element);
                 }
@@ -359,7 +381,6 @@ class ContentApp {
             }, 50);
         }
     }
-
     // ====OBSERVERS============================================
 
     private startPageLoaderObserver(): void {
@@ -532,7 +553,6 @@ class ContentApp {
         if (document.querySelector('textarea#person_n')) return 'leadsDetail';
         return this.detectPageByUrl(location.href);
     }
-
 
     private detectPageByUrl(url: string): PageType | null {
         if (URL_PATTERNS.todo.test(url)) return 'todo';
