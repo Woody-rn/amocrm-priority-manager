@@ -38,6 +38,7 @@ class OptionsApp {
     private draftCustomColors: CustomStatusColors = {};
     private draftCheckedStatuses: Set<string> = new Set([...STATUS_ORDER, 'wild', 'unknown']);
     private draftHighlightOpacity = 0.15;
+    private draftStatusesEnabled = true;
 
     async init(): Promise<void> {
         this.diag.log('Options init started');
@@ -125,6 +126,7 @@ class OptionsApp {
     private async loadSettings(): Promise<void> {
         const settings = await this.settingsService.getSettings();
         this.draftHighlightOpacity = settings.highlightOpacity ?? 0.15;
+        this.draftStatusesEnabled = settings.statusesEnabled;
 
         const syncIntervalSelect = document.getElementById('syncIntervalSelect') as HTMLSelectElement;
         if (syncIntervalSelect) {
@@ -177,11 +179,13 @@ class OptionsApp {
             this.draftCustomColors,
             this.draftCheckedStatuses,
             this.draftHighlightOpacity,
+            this.draftStatusesEnabled,
             {
-                onDraftChange: (nextColors, nextChecked, nextOpacity) => {
+                onDraftChange: (nextColors, nextChecked, nextOpacity, nextStatusesEnabled) => {
                     this.draftCustomColors = nextColors;
                     this.draftCheckedStatuses = nextChecked;
                     this.draftHighlightOpacity = nextOpacity;
+                    this.draftStatusesEnabled = nextStatusesEnabled;
                 }
             }
         );
@@ -194,7 +198,10 @@ class OptionsApp {
 
         await chrome.storage.local.set({ [STORAGE_KEYS.highlightedStatuses]: selectedStatuses });
         await this.statusConfigService.saveCustomColors(this.draftCustomColors);
-        await this.settingsService.saveSettings({ highlightOpacity: this.draftHighlightOpacity });
+        await this.settingsService.saveSettings({
+            highlightOpacity: this.draftHighlightOpacity,
+            statusesEnabled: this.draftStatusesEnabled
+        });
 
         this.draftCustomColors = await this.statusConfigService.getCustomColors();
         this.statusConfig = mergeStatusConfig(this.draftCustomColors);
@@ -345,6 +352,7 @@ class OptionsApp {
         await loadTableSettings();
         renderTable(container, this.statusConfig);
     }
+
     private async renderSyncHint(selectEl: HTMLSelectElement, intervalHours: number): Promise<void> {
         const res = await chrome.storage.local.get(STORAGE_KEYS.lastApiSyncAt);
         const lastSync = res[STORAGE_KEYS.lastApiSyncAt] as number | undefined;

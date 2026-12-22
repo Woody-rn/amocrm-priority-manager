@@ -51,6 +51,7 @@ class ContentApp {
     private quickFilterStatuses: string[] = [];
     private groupTasksByDate = false;
     private statusConfig: Record<ClientStatus, StatusConfig> = mergeStatusConfig();
+    private statusesEnabled = true;
 
     private kodeksScheduleTimer: ReturnType<typeof setTimeout> | null = null;
     private colleagueDealsByLead = new Map<string, ColleagueDealInfo[]>();
@@ -337,7 +338,7 @@ class ContentApp {
                 const status = this.resolver.resolve(leadId);
                 const client = this.resolver.getClient(leadId);
 
-                if (this.quickFilterStatuses.includes(status)) {
+                if (!this.statusesEnabled || this.quickFilterStatuses.includes(status)) {
                     const otherDeals = client
                         ? this.resolver.getOtherDeals(client, client.directionAndFunnel)
                         : [];
@@ -462,6 +463,7 @@ class ContentApp {
 
     private addEventListeners(): void {
         document.addEventListener('mouseover', (e) => {
+            if (!this.statusesEnabled) return;
             const element = (e.target as HTMLElement).closest('a.js-navigate-link, textarea#person_n') as HTMLElement | null;
             if (element && element.dataset.clientName && element.dataset.status) {
                 this.quickPanel.show(
@@ -473,6 +475,7 @@ class ContentApp {
                 );
             }
         });
+
 
         document.addEventListener('mouseout', (e) => {
             const element = (e.target as HTMLElement).closest('a.js-navigate-link, textarea#person_n');
@@ -609,6 +612,8 @@ class ContentApp {
 
     private async syncAppSettings(): Promise<void> {
         const settings = await this.settingsService.getSettings();
+        this.statusesEnabled = settings.statusesEnabled;
+        this.highlighter.setStatusesEnabled(this.statusesEnabled);
         this.highlighter.setHighlightOpacity(settings.highlightOpacity);
 
         let resolvedTheme: 'light' | 'dark' = 'light';
