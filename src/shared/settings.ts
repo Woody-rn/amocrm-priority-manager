@@ -19,6 +19,7 @@ export interface AppSettings {
     baseUrl: string;
     theme: Theme;
     diagnosticsEnabled: boolean;
+    statusesEnabled: boolean;
     highlightOpacity: number;
     syncIntervalHours: number;
     aiProvider: AiProviderType;
@@ -34,10 +35,11 @@ const DEFAULT_SETTINGS: AppSettings = {
     baseUrl: '',
     theme: 'system',
     diagnosticsEnabled: false,
+    statusesEnabled: true,
     highlightOpacity: 0.15,
     syncIntervalHours: 12,
     aiProvider: 'gigachat',
-    aiBaseUrl: 'https://api.giga.chat/v1',
+    aiBaseUrl: 'https://giga.chat',
     aiApiKey: '',
     aiModel: 'GigaChat-3-Ultra',
     aiSystemPrompt: DEFAULT_AI_SYSTEM_PROMPT,

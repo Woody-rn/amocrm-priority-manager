@@ -14,7 +14,8 @@ export interface StatusProfileCallbacks {
     onDraftChange: (
         nextColors: CustomStatusColors,
         checkedStatuses: Set<string>,
-        highlightOpacity: number
+        highlightOpacity: number,
+        statusesEnabled: boolean
     ) => void;
 }
 
@@ -68,6 +69,7 @@ export function renderStatusProfile(
     draftColors: CustomStatusColors,
     checkedStatuses: Set<string>,
     highlightOpacity: number,
+    statusesEnabled: boolean,
     callbacks: StatusProfileCallbacks
 ): void {
     container.innerHTML = '';
@@ -75,16 +77,55 @@ export function renderStatusProfile(
     let currentColors: CustomStatusColors = { ...draftColors };
     const currentChecked = new Set<string>([...checkedStatuses, ...FORCED_STATUSES]);
     let currentOpacity = Math.max(0, Math.min(0.4, highlightOpacity));
+    let isStatusesEnabled = statusesEnabled;
 
     const notifyChange = () => {
-        callbacks.onDraftChange({ ...currentColors }, new Set(currentChecked), currentOpacity);
+        callbacks.onDraftChange(
+            { ...currentColors },
+            new Set(currentChecked),
+            currentOpacity,
+            isStatusesEnabled
+        );
     };
 
     const getEffectiveColor = (status: ClientStatus): string => {
         return (currentColors[status] || STATUS_CONFIG[status].color).toLowerCase();
     };
 
-    // Контейнер превью всех строк (объявляем заранее для живой синхронизации)
+    // Верхний переключатель режима работы со статусами
+    const masterCard = document.createElement('div');
+    masterCard.className = 'profile-sub-card';
+    masterCard.style.cssText =
+        'margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;';
+    masterCard.innerHTML = `
+        <div>
+            <label class="checkbox-label" style="font-weight: 600; font-size: 14px; margin: 0;">
+                <input type="checkbox" id="statusesEnabledToggle" ${isStatusesEnabled ? 'checked' : ''}>
+                <span>Использовать статусы и цветную подсветку сделок</span>
+            </label>
+            <div class="settings-card-hint" style="margin-top: 4px; margin-left: 24px;">
+                Если отключить, в amoCRM скроются заливка строк, бейджи статусов и меню при наведении — останутся только маркеры Кодекса, счётчик связанных сделок (+N), виджеты реестров (СРО, ФСА), ИИ-анализ и расшифровка звонков.
+            </div>
+        </div>
+    `;
+    container.appendChild(masterCard);
+
+    const profileBody = document.createElement('div');
+    profileBody.style.transition = 'opacity 0.2s ease';
+    if (!isStatusesEnabled) {
+        profileBody.style.opacity = '0.45';
+        profileBody.style.pointerEvents = 'none';
+    }
+    container.appendChild(profileBody);
+
+    const masterCheckbox = masterCard.querySelector<HTMLInputElement>('#statusesEnabledToggle');
+    masterCheckbox?.addEventListener('change', () => {
+        isStatusesEnabled = masterCheckbox.checked;
+        profileBody.style.opacity = isStatusesEnabled ? '1' : '0.45';
+        profileBody.style.pointerEvents = isStatusesEnabled ? 'auto' : 'none';
+        notifyChange();
+    });
+    // Контейнер превью всех строк
     const rowsPreviewGrid = document.createElement('div');
     rowsPreviewGrid.className = 'amo-rows-preview-grid';
 
@@ -146,7 +187,6 @@ export function renderStatusProfile(
             const toolsWrapper = document.createElement('div');
             toolsWrapper.className = 'profile-group-tools-wrapper';
 
-            // Скрытая панель групповой покраски
             const drawer = document.createElement('div');
             drawer.className = 'profile-group-drawer is-hidden';
 
@@ -177,6 +217,7 @@ export function renderStatusProfile(
                     currentColors,
                     currentChecked,
                     currentOpacity,
+                    isStatusesEnabled,
                     callbacks
                 );
             });
@@ -203,6 +244,7 @@ export function renderStatusProfile(
                     currentColors,
                     currentChecked,
                     currentOpacity,
+                    isStatusesEnabled,
                     callbacks
                 );
             });
@@ -211,7 +253,6 @@ export function renderStatusProfile(
             drawer.appendChild(applySameBtn);
             drawer.appendChild(harmonizeBtn);
 
-            // Кнопка раскрытия групповой покраски
             const toggleToolsBtn = document.createElement('button');
             toggleToolsBtn.type = 'button';
             toggleToolsBtn.className = 'group-tools-toggle-btn';
@@ -230,7 +271,6 @@ export function renderStatusProfile(
         }
 
         groupCard.appendChild(groupHeader);
-
         const grid = document.createElement('div');
         grid.className = 'profile-statuses-grid';
 
@@ -342,13 +382,12 @@ export function renderStatusProfile(
     });
 
     renderGroupBlock('Специальные (системные)', ['wild', 'unknown'], false);
-    container.appendChild(groupsList);
+    profileBody.appendChild(groupsList);
 
     // ==== 2. НИЖНИЙ БЛОК: ГОТОВЫЕ ПАЛИТРЫ + ПРЕВЬЮ ВСЕХ СТРОК ====
     const bottomSection = document.createElement('div');
     bottomSection.className = 'profile-bottom-stack';
 
-    // 2.1. Готовые палитры (в одну линию 4 карточки)
     const presetsSection = document.createElement('div');
     presetsSection.className = 'profile-sub-card';
 
@@ -383,7 +422,14 @@ export function renderStatusProfile(
         btn.addEventListener('click', () => {
             currentColors = { ...preset.colors };
             notifyChange();
-            renderStatusProfile(container, currentColors, currentChecked, currentOpacity, callbacks);
+            renderStatusProfile(
+                container,
+                currentColors,
+                currentChecked,
+                currentOpacity,
+                isStatusesEnabled,
+                callbacks
+            );
         });
 
         presetsGrid.appendChild(btn);
@@ -392,7 +438,6 @@ export function renderStatusProfile(
     presetsSection.appendChild(presetsGrid);
     bottomSection.appendChild(presetsSection);
 
-    // 2.2. Интенсивность заливки + Предпросмотр всех активных статусов
     const opacityBox = document.createElement('div');
     opacityBox.className = 'profile-sub-card';
 
@@ -431,5 +476,5 @@ export function renderStatusProfile(
     opacityBox.appendChild(rowsPreviewGrid);
     bottomSection.appendChild(opacityBox);
 
-    container.appendChild(bottomSection);
+    profileBody.appendChild(bottomSection);
 }

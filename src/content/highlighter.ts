@@ -21,6 +21,7 @@ export class Highlighter {
 
     private pageType: PageType | null = null;
     private showKodeksInTodo = true;
+    private statusesEnabled = true;
 
     private activePopover: HTMLElement | null = null;
     private popoverHideTimer: ReturnType<typeof setTimeout> | null = null;
@@ -32,6 +33,10 @@ export class Highlighter {
 
     setShowKodeksInTodo(show: boolean): void {
         this.showKodeksInTodo = show;
+    }
+
+    setStatusesEnabled(enabled: boolean): void {
+        this.statusesEnabled = enabled;
     }
 
     setKodeksRegistry(registry: KodeksRegistryMap): void {
@@ -57,6 +62,25 @@ export class Highlighter {
     ): void {
         this.clear(element);
 
+        const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
+
+        // Режим «без статусов»: рисуем только маркеры Кодекса и поповер +N
+        if (!this.statusesEnabled) {
+            if (isTextarea) {
+                this.addFixedOnlyCount(element, otherDeals, colleagueDeals);
+            } else {
+                this.appendInlineKodeksShield(element, client);
+                if (otherDeals.length > 0 || colleagueDeals.length > 0) {
+                    this.addInlineCountBadge(element, otherDeals, colleagueDeals);
+                }
+            }
+            element.dataset.clientName = clientName;
+            if (leadId) {
+                element.dataset.leadId = leadId;
+            }
+            return;
+        }
+
         const config = this.statusConfig[status];
         element.classList.add(this.BASE_CLASS, config.className);
 
@@ -71,8 +95,6 @@ export class Highlighter {
             element.style.setProperty('background-color', hexToRgba(config.color, alpha), 'important');
             element.style.setProperty('border-radius', '8px', 'important');
         }
-
-        const isTextarea = element.tagName === 'TEXTAREA' || element.tagName === 'INPUT';
 
         if (isTextarea) {
             this.addFixedBadgeWithCount(element, status, client, otherDeals, colleagueDeals);
@@ -140,6 +162,31 @@ export class Highlighter {
                 'important'
             );
         }
+    }
+
+    private addFixedOnlyCount(
+        element: HTMLElement,
+        otherDeals: Client[],
+        colleagueDeals: ColleagueDealInfo[] = []
+    ): void {
+        const totalCount = otherDeals.length + colleagueDeals.length;
+        if (totalCount === 0) return;
+
+        const wrapper = document.createElement('span');
+        wrapper.className = this.BADGES_WRAPPER_CLASS;
+
+        const countBadge = document.createElement('span');
+        countBadge.className = this.COUNT_BADGE_CLASS;
+        countBadge.textContent = `+${totalCount}`;
+        if (colleagueDeals.length > 0) {
+            countBadge.style.setProperty('background-color', '#ede9fe', 'important');
+            countBadge.style.setProperty('color', '#5b21b6', 'important');
+            countBadge.style.setProperty('border', '1px solid #c4b5fd', 'important');
+        }
+        this.attachDealsPopover(countBadge, otherDeals, colleagueDeals);
+        wrapper.appendChild(countBadge);
+
+        element.insertAdjacentElement('afterend', wrapper);
     }
 
     private addFixedBadgeWithCount(
