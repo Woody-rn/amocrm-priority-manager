@@ -35,7 +35,7 @@ const REPORT_SECTIONS: ReportNavDef[] = [
     {
         id: 'stalled',
         label: 'Аудит зависших сделок',
-        title: 'Аудит зависших сделок (в разработке)',
+        title: 'Аудит зависших сделок (кого пора дожать)',
         icon: 'statusPassive'
     }
 ];
@@ -80,14 +80,7 @@ export async function renderAiReports(container: HTMLElement): Promise<void> {
         } else if (sec.id === 'competitors') {
             await renderCompetitorsReport(panel);
         } else {
-            const card = document.createElement('div');
-            card.className = 'options-card';
-            card.innerHTML = `
-                <p style="margin: 0; color: var(--text-muted, #64748b); font-size: 13px;">
-                    Этот отчёт появится в следующем обновлении и будет строиться поверх единого кэша ИИ-разбора сделок.
-                </p>
-            `;
-            panel.appendChild(card);
+            await renderStalledDealsReport(panel);
         }
 
         main.appendChild(panel);
@@ -115,6 +108,176 @@ export async function renderAiReports(container: HTMLElement): Promise<void> {
 
     await renderActiveSection();
 }
+
+async function renderStalledDealsReport(parent: HTMLElement): Promise<void> {
+    const storage = new StorageService();
+    const lossService = new LossAnalysisService();
+    const settingsService = new SettingsService();
+
+    const [allClients, settings] = await Promise.all([
+        storage.getAllClients(),
+        settingsService.getSettings()
+    ]);
+
+    const baseUrl = normalizeDomain(settings.baseUrl);
+    const activeClientMap = new Map(
+        allClients.filter((c) => !c.isInactive && c.leadId).map((c) => [c.leadId!, c])
+    );
+
+    let funnelFilter = 'all';
+    let searchQuery = '';
+    let lastRecheckedId: string | null = null;
+
+    const controlCard = document.createElement('div');
+    controlCard.className = 'options-card';
+
+    const listCard = document.createElement('div');
+    listCard.className = 'options-card';
+
+    parent.appendChild(controlCard);
+    parent.appendChild(listCard);
+
+    const renderList = async () => {
+        const cache = await lossService.getCache();
+        const stalledAll = Object.values(cache)
+            .filter((r) => r.stage === 'in_progress' && activeClientMap.has(r.leadId))
+            .sort((a, b) => a.leadName.localeCompare(b.leadName, 'ru'));
+
+        const availableFunnels = Array.from(
+            new Set(
+                stalledAll
+                    .map((r) => (r.funnel || '').split(':')[0].trim())
+                    .filter((name) => name.length > 0)
+            )
+        ).sort();
+
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = stalledAll.filter((r) => {
+            if (funnelFilter !== 'all') {
+                const fName = (r.funnel || '').split(':')[0].trim();
+                if (fName !== funnelFilter) return false;
+            }
+            if (q) {
+                const hay = `${r.leadName} ${r.funnel} ${r.summary}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        controlCard.innerHTML = `
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+                    <label style="font-size: 13px; font-weight: 600;">Воронка:</label>
+                    <select id="stalledFunnelSelect" style="padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-color, #cbd5e1); background: var(--bg-card, #fff); color: var(--text-main, #1e293b); font-size: 13px;">
+                        <option value="all" ${funnelFilter === 'all' ? 'selected' : ''}>Все воронки</option>
+                        ${availableFunnels.map((f) => `<option value="${escapeHtml(f)}" ${funnelFilter === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
+                    </select>
+                    <input type="text" id="stalledSearchInput" value="${escapeHtml(searchQuery)}" placeholder="Поиск по компании или выводу ИИ..." style="padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-color, #cbd5e1); background: var(--bg-card, #fff); color: var(--text-main, #1e293b); font-size: 13px; min-width: 240px;">
+                    <span style="font-size: 12px; color: var(--text-muted, #64748b);">
+                        Показано: <strong>${filtered.length}</strong> из ${stalledAll.length}
+                    </span>
+                </div>
+                <button type="button" id="exportStalledExcelBtn" class="btn" ${filtered.length === 0 ? 'disabled' : ''}>
+                    ${getIcon('download', 14)} Excel
+                </button>
+            </div>
+        `;
+
+        controlCard.querySelector<HTMLSelectElement>('#stalledFunnelSelect')?.addEventListener('change', (e) => {
+            funnelFilter = (e.target as HTMLSelectElement).value || 'all';
+            void renderList();
+        });
+
+        const searchInput = controlCard.querySelector<HTMLInputElement>('#stalledSearchInput');
+        searchInput?.addEventListener('input', () => {
+            searchQuery = searchInput.value;
+            void renderList();
+        });
+        if (searchQuery && searchInput) {
+            searchInput.focus();
+            searchInput.setSelectionRange(searchQuery.length, searchQuery.length);
+        }
+
+        controlCard.querySelector<HTMLButtonElement>('#exportStalledExcelBtn')?.addEventListener('click', () => {
+            exportLossRecordsToExcel(filtered, baseUrl);
+        });
+
+        listCard.innerHTML =
+            filtered.length === 0
+                ? '<p style="margin: 0; font-size: 13px; color: var(--text-muted, #64748b);">Нет зависших сделок по выбранному фильтру. Сначала запустите разбор портфеля во вкладке «Причины отказов».</p>'
+                : `
+            <div style="overflow-x: auto;">
+                <table class="data-table" style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                    <thead>
+                        <tr>
+                            <th style="text-align: left; padding: 8px;">Компания / Сделка</th>
+                            <th style="text-align: left; padding: 8px;">На чём остановились (ИИ)</th>
+                            <th style="text-align: center; padding: 8px; width: 48px;" title="Перепроверить сделку через ИИ">↻</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filtered
+                    .map((r) => {
+                        const href = r.leadUrl.startsWith('http')
+                            ? r.leadUrl
+                            : baseUrl
+                                ? `${baseUrl}${r.leadUrl}`
+                                : '#';
+                        const isHighlighted = r.leadId === lastRecheckedId;
+                        const rowBg = isHighlighted
+                            ? 'background: rgba(37, 99, 235, 0.09); transition: background 0.8s ease;'
+                            : '';
+                        return `
+                                    <tr data-row-lead="${escapeHtml(r.leadId)}" style="border-top: 1px solid var(--border-color, #e2e8f0); ${rowBg}">
+                                        <td style="padding: 8px; font-weight: 600; min-width: 220px;">
+                                            <a href="${href}" target="_blank" rel="noopener noreferrer" style="color: var(--primary-color, #2563eb); text-decoration: none;">
+                                                ${escapeHtml(r.leadName)}
+                                            </a>
+                                            ${r.funnel ? `<div style="font-size: 11px; font-weight: 400; color: var(--text-muted, #64748b);">${escapeHtml(r.funnel)}</div>` : ''}
+                                        </td>
+                                        <td style="padding: 8px; color: var(--text-main, #334155);">${escapeHtml(r.summary)}</td>
+                                        <td style="padding: 8px; text-align: center;">
+                                            <button type="button" class="btn btn-small" data-recheck-lead="${escapeHtml(r.leadId)}" title="Обновить ИИ-вывод по этой сделке">↻</button>
+                                        </td>
+                                    </tr>
+                                `;
+                    })
+                    .join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+        listCard.querySelectorAll<HTMLButtonElement>('button[data-recheck-lead]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const leadId = btn.dataset.recheckLead;
+                const client = leadId ? activeClientMap.get(leadId) : undefined;
+                if (!client || !leadId) return;
+
+                btn.disabled = true;
+                btn.textContent = '⏳';
+                try {
+                    await lossService.analyzeBatch([client]);
+                    lastRecheckedId = leadId;
+                    showOptionsToast(`Сделка «${client.name}» обновлена`);
+                    await renderList();
+                    setTimeout(() => {
+                        const row = listCard.querySelector<HTMLElement>(`tr[data-row-lead="${leadId}"]`);
+                        if (row) row.style.background = 'transparent';
+                        lastRecheckedId = null;
+                    }, 3000);
+                } catch (err) {
+                    alert(`Ошибка обновления: ${(err as Error).message}`);
+                    btn.disabled = false;
+                    btn.textContent = '↻';
+                }
+            });
+        });
+    };
+
+    await renderList();
+}
+
 
 function escapeHtml(str: string): string {
     return str
@@ -222,6 +385,10 @@ async function renderLossReasonsReport(parent: HTMLElement): Promise<void> {
             .filter((r: LossDealRecord | undefined): r is LossDealRecord => Boolean(r));
 
         const providerLabel = AI_PRESETS[settings.aiProvider]?.label || settings.aiProvider;
+        const recheckLabel =
+            funnelFilter === 'all'
+                ? `Перепроверить все (${candidates.length})`
+                : `Перепроверить воронку (${candidates.length})`;
 
         controlCard.innerHTML = `
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
@@ -237,7 +404,10 @@ async function renderLossReasonsReport(parent: HTMLElement): Promise<void> {
                 </div>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                     <button type="button" id="runLossAnalysisBtn" class="btn btn-primary" ${isRunning || unanalyzed.length === 0 ? 'disabled' : ''}>
-                        ${getIcon('ai', 15)} ${unanalyzed.length > 0 ? `Разобрать активные (${unanalyzed.length})` : 'Все активные разобраны'}
+                        ${getIcon('ai', 15)} ${unanalyzed.length > 0 ? `Разобрать новые (${unanalyzed.length})` : 'Все активные разобраны'}
+                    </button>
+                    <button type="button" id="recheckFunnelBtn" class="btn" ${isRunning || candidates.length === 0 ? 'disabled' : ''} title="Заново проанализировать сделки текущей воронки без удаления остального кэша">
+                        ${getIcon('reset', 14)} ${recheckLabel}
                     </button>
                     <button type="button" id="stopLossAnalysisBtn" class="btn btn-danger" style="display: ${isRunning ? 'inline-flex' : 'none'};">
                         ⏹ Пауза
@@ -271,16 +441,18 @@ async function renderLossReasonsReport(parent: HTMLElement): Promise<void> {
             }
         });
 
-        controlCard.querySelector<HTMLButtonElement>('#runLossAnalysisBtn')?.addEventListener('click', async () => {
-            if (isRunning || unanalyzed.length === 0) return;
+        const startBatchRun = async (targetList: Client[]) => {
+            if (isRunning || targetList.length === 0) return;
             isRunning = true;
             stopRequested = false;
 
-            const btn = controlCard.querySelector<HTMLButtonElement>('#runLossAnalysisBtn');
+            const runBtn = controlCard.querySelector<HTMLButtonElement>('#runLossAnalysisBtn');
+            const recheckBtn = controlCard.querySelector<HTMLButtonElement>('#recheckFunnelBtn');
             const stopBtn = controlCard.querySelector<HTMLButtonElement>('#stopLossAnalysisBtn');
             const progressEl = controlCard.querySelector<HTMLElement>('#lossProgressRow');
 
-            if (btn) btn.disabled = true;
+            if (runBtn) runBtn.disabled = true;
+            if (recheckBtn) recheckBtn.disabled = true;
             if (stopBtn) {
                 stopBtn.style.display = 'inline-flex';
                 stopBtn.disabled = false;
@@ -288,12 +460,12 @@ async function renderLossReasonsReport(parent: HTMLElement): Promise<void> {
             }
             if (progressEl) {
                 progressEl.style.display = 'block';
-                progressEl.textContent = `⏳ Загружаем первую пачку из amoCRM (0 из ${unanalyzed.length})...`;
+                progressEl.textContent = `⏳ Загружаем первую пачку из amoCRM (0 из ${targetList.length})...`;
             }
 
             try {
                 await lossService.analyzeBatch(
-                    unanalyzed,
+                    targetList,
                     (done, total, statusText) => {
                         if (progressEl) {
                             progressEl.textContent = statusText
@@ -310,7 +482,7 @@ async function renderLossReasonsReport(parent: HTMLElement): Promise<void> {
                 if (stopRequested) {
                     showOptionsToast('Разбор поставлен на паузу — прогресс сохранён');
                 } else {
-                    showOptionsToast(`Готово! Разобрано сделок: ${unanalyzed.length}`);
+                    showOptionsToast(`Готово! Обработано сделок: ${targetList.length}`);
                 }
             } catch (err) {
                 alert(`Ошибка ИИ-анализа: ${(err as Error).message}`);
@@ -319,6 +491,16 @@ async function renderLossReasonsReport(parent: HTMLElement): Promise<void> {
                 stopRequested = false;
                 await renderContent();
             }
+        };
+
+        controlCard.querySelector<HTMLButtonElement>('#runLossAnalysisBtn')?.addEventListener('click', () => {
+            void startBatchRun(unanalyzed);
+        });
+
+        controlCard.querySelector<HTMLButtonElement>('#recheckFunnelBtn')?.addEventListener('click', () => {
+            const scopeName = funnelFilter === 'all' ? 'всех активных сделок' : `воронки «${funnelFilter}»`;
+            if (!confirm(`Заново проанализировать ${candidates.length} сделок (${scopeName}) через ИИ?`)) return;
+            void startBatchRun(candidates);
         });
 
         controlCard.querySelector<HTMLButtonElement>('#exportLossExcelBtn')?.addEventListener('click', () => {
@@ -344,6 +526,7 @@ async function renderLossReasonsReport(parent: HTMLElement): Promise<void> {
 
     await renderContent();
 }
+
 function renderPortfolioCounters(
     container: HTMLElement,
     records: LossDealRecord[],
