@@ -9,6 +9,13 @@ export interface AiPresetConfig {
 }
 
 export const AI_PRESETS: Record<AiProviderType, AiPresetConfig> = {
+    google: {
+        id: 'google',
+        label: 'Google AI (бесплатно через браузер)',
+        baseUrl: 'google-ai-mode',
+        defaultModel: 'Google AI Mode',
+        requiresKey: false
+    },
     gigachat: {
         id: 'gigachat',
         label: 'GigaChat (Сбер)',

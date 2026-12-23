@@ -1,4 +1,5 @@
 import { parseJsonSafe } from '../utils/parse-json-safe';
+import { GoogleAiTabService } from '../services/google-ai-tab.service';
 
 export interface AiCompletionMessage {
     action: 'aiChatCompletion';
@@ -68,10 +69,16 @@ export async function handleAiChatCompletion(
     const { baseUrl, apiKey, model, systemPrompt, userPrompt } = req.payload;
     const cleanBaseUrl = baseUrl.replace(/\/+$/, '');
     const endpoint = `${cleanBaseUrl}/chat/completions`;
+    const googleAiService = new GoogleAiTabService();
 
     const headers: Record<string, string> = {
         'Content-Type': 'application/json'
     };
+
+    if (cleanBaseUrl === 'google-ai-mode' || model === 'Google AI Mode') {
+        const combinedPrompt = `${systemPrompt.trim()}\n\n${userPrompt.trim()}`;
+        return googleAiService.askText(combinedPrompt);
+    }
 
     if (cleanBaseUrl.includes('giga.chat') || cleanBaseUrl.includes('sberbank.ru')) {
         if (!apiKey || !apiKey.trim()) {

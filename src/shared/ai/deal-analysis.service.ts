@@ -41,7 +41,7 @@ export class DealAnalysisService {
         try {
             const settings = await this.settingsService.getSettings();
 
-            if (settings.aiProvider !== 'mock' && !settings.aiApiKey.trim()) {
+            if (settings.aiProvider === 'gigachat' && !settings.aiApiKey.trim()) {
                 return {
                     success: false,
                     error: 'Не указан API-ключ нейросети. Откройте Настройки расширения и вставьте ключ.'

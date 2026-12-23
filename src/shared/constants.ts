@@ -44,8 +44,10 @@ export const STORAGE_KEYS = {
     kodeksBatchState: 'kodeksBatchState',
     nostroyRegistry: 'nostroyRegistry',
     noprizRegistry: 'noprizRegistry',
-    fsaRegistry: 'fsaRegistry'
+    fsaRegistry: 'fsaRegistry',
+    lossAnalysisCache: 'amoLossAnalysisV1'
 } as const;
+
 
 
 // ====SIDEBAR HANDLE (ручка "Панель")========================

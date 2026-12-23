@@ -10,6 +10,16 @@ export function autoResizeAiPrompt(): void {
     el.style.height = `${Math.max(260, el.scrollHeight + 4)}px`;
 }
 
+export function syncAiProviderFields(provider: AiProviderType): void {
+    const isGigaChat = provider === 'gigachat';
+    ['aiApiKeyInput', 'aiBaseUrlInput', 'aiModelInput'].forEach((id) => {
+        const field = document.getElementById(id)?.closest<HTMLElement>('.options-field');
+        if (field) {
+            field.style.display = isGigaChat ? 'block' : 'none';
+        }
+    });
+}
+
 export function setupAiSettingsSection(settingsService: SettingsService): void {
     const saveAiSettings = async (): Promise<void> => {
         const provider = (document.getElementById('aiProviderSelect') as HTMLSelectElement).value as AiProviderType;
@@ -33,8 +43,15 @@ export function setupAiSettingsSection(settingsService: SettingsService): void {
         const btn = document.getElementById('testAiConnectionBtn') as HTMLButtonElement;
         const provider = (document.getElementById('aiProviderSelect') as HTMLSelectElement).value as AiProviderType;
         const apiKey = (document.getElementById('aiApiKeyInput') as HTMLInputElement).value.trim();
-        const baseUrl = (document.getElementById('aiBaseUrlInput') as HTMLInputElement).value.trim();
-        const model = (document.getElementById('aiModelInput') as HTMLInputElement).value.trim();
+        const preset = AI_PRESETS[provider];
+        const baseUrl =
+            provider === 'google'
+                ? preset.baseUrl
+                : (document.getElementById('aiBaseUrlInput') as HTMLInputElement).value.trim();
+        const model =
+            provider === 'google'
+                ? preset.defaultModel
+                : (document.getElementById('aiModelInput') as HTMLInputElement).value.trim();
 
         if (provider === 'mock') {
             showOptionsToast('Тестовый режим Mock активен');
@@ -69,7 +86,12 @@ export function setupAiSettingsSection(settingsService: SettingsService): void {
         }
     };
 
-    document.getElementById('aiProviderSelect')?.addEventListener('change', (e) => {
+    const providerSelect = document.getElementById('aiProviderSelect') as HTMLSelectElement | null;
+    if (providerSelect) {
+        syncAiProviderFields(providerSelect.value as AiProviderType);
+    }
+
+    providerSelect?.addEventListener('change', (e) => {
         const selected = (e.target as HTMLSelectElement).value as AiProviderType;
         const preset = AI_PRESETS[selected];
         if (preset) {
@@ -78,6 +100,7 @@ export function setupAiSettingsSection(settingsService: SettingsService): void {
             if (urlInput) urlInput.value = preset.baseUrl;
             if (modelInput) modelInput.value = preset.defaultModel;
         }
+        syncAiProviderFields(selected);
     });
 
     document.getElementById('saveAiSettingsBtn')?.addEventListener('click', () => void saveAiSettings());

@@ -328,10 +328,149 @@ function runAudioPrompt(
     }
 }
 
+interface AskTextTabMessage {
+    action: 'googleAskText';
+    prompt: string;
+}
+
+function attachFileToGoogle(inputEl: HTMLElement, file: File): boolean {
+    let root: HTMLElement | null = inputEl.parentElement;
+    for (let i = 0; i < 8 && root && root !== document.body; i++) {
+        const fileInput = root.querySelector<HTMLInputElement>('input[type="file"]');
+        if (fileInput) {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+            fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        }
+        root = root.parentElement;
+    }
+
+    const globalFileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (globalFileInput) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        globalFileInput.files = dt.files;
+        globalFileInput.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+    }
+
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    inputEl.focus();
+    return inputEl.dispatchEvent(
+        new ClipboardEvent('paste', {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: dt
+        })
+    );
+}
+
+function runTextPrompt(
+    msg: AskTextTabMessage
+): Promise<{ success: boolean; text?: string; error?: string }> {
+    return new Promise((resolve) => {
+        const inputEl = findGoogleInput();
+        if (!inputEl) {
+            resolve({
+                success: false,
+                error: 'На вкладке поиска Google не найдено поле ввода AI Mode.'
+            });
+            return;
+        }
+
+        const filename = `amo_context_${Date.now()}.txt`;
+        const shortInstruction = `Изучи прикреплённый файл ${filename} и выполни инструкцию из него. Верни только итоговый ответ без лишних пояснений.`;
+
+        let finished = false;
+        let sent = false;
+
+        const cleanup = () => {
+            finished = true;
+            clearTimeout(totalTimer);
+            clearTimeout(uploadFallbackTimer);
+            window.removeEventListener('message', onWindowMessage);
+            window.postMessage(
+                { source: 'AMO_AUDIO_BRIDGE_ARM', armed: false },
+                window.location.origin
+            );
+        };
+
+        const sendPromptNow = () => {
+            if (sent || finished) return;
+            sent = true;
+
+            const liveInput = findComposerInput(filename) || findGoogleInput() || inputEl;
+            setInputText(liveInput, shortInstruction);
+
+            queueMicrotask(() => {
+                if (finished) return;
+                const activeInput = findComposerInput(filename) || findGoogleInput() || liveInput;
+                if (activeInput instanceof HTMLTextAreaElement && !activeInput.value.trim()) {
+                    setInputText(activeInput, shortInstruction);
+                }
+                clickGoogleSend(activeInput, filename, () => finished);
+            });
+        };
+
+        const totalTimer = setTimeout(() => {
+            if (finished) return;
+            cleanup();
+            resolve({ success: false, error: 'Превышено время ожидания ответа от Google AI (90 сек.).' });
+        }, 90_000);
+
+        const uploadFallbackTimer = setTimeout(() => {
+            sendPromptNow();
+        }, 5_000);
+
+        const onWindowMessage = (event: MessageEvent) => {
+            if (event.source !== window || event.origin !== window.location.origin) return;
+            const data = event.data;
+            if (data?.source !== 'AMO_AUDIO_INTERCEPTOR') return;
+
+            if (data.event === 'uploaded') {
+                clearTimeout(uploadFallbackTimer);
+                setTimeout(() => sendPromptNow(), 400);
+                return;
+            }
+
+            if (data.event === 'error') {
+                cleanup();
+                resolve({ success: false, error: data.error || 'Ошибка чтения ответа Google AI.' });
+                return;
+            }
+
+            if (data.event === 'folif') {
+                const parsed = extractTextFromFolif(String(data.rawHtml || ''), shortInstruction);
+                if (!parsed) return;
+                cleanup();
+                resolve({ success: true, text: parsed });
+            }
+        };
+
+        window.addEventListener('message', onWindowMessage);
+        window.postMessage(
+            { source: 'AMO_AUDIO_BRIDGE_ARM', armed: true },
+            window.location.origin
+        );
+
+        const textFile = new File([msg.prompt], filename, { type: 'text/plain;charset=utf-8' });
+        attachFileToGoogle(inputEl, textFile);
+    });
+}
+
 chrome.runtime.onMessage.addListener((incoming, _sender, sendResponse) => {
     if (incoming?.action === 'googlePing') {
         sendResponse({ alive: true, visible: document.visibilityState === 'visible' });
         return false;
+    }
+    if (incoming?.action === 'googleAskText') {
+        void runTextPrompt(incoming as AskTextTabMessage)
+            .then((res) => sendResponse(res))
+            .catch((err: Error) => sendResponse({ success: false, error: err.message }));
+        return true;
     }
     if (incoming?.action !== 'googleTranscribeAudio') return false;
 
@@ -340,5 +479,6 @@ chrome.runtime.onMessage.addListener((incoming, _sender, sendResponse) => {
         .catch((err: Error) => sendResponse({ success: false, error: err.message }));
     return true;
 });
+
 
 

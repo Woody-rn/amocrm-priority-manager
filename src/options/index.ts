@@ -1,4 +1,4 @@
-import { DEFAULT_AI_SYSTEM_PROMPT, SettingsService, type Theme } from '../shared/settings';
+import { DEFAULT_AI_SYSTEM_PROMPT, SettingsService, type AiProviderType, type Theme } from '../shared/settings';
 import { STATUS_ORDER } from '../shared/statuses';
 import { type CustomStatusColors, mergeStatusConfig, StatusConfigService } from '../shared/status-config.service';
 import { applyTheme } from '../shared/utils/theme';
@@ -12,11 +12,12 @@ import { loadTableSettings, renderTable } from './components/render-table';
 import { injectDataIcons } from '../shared/icons';
 import { AnalyticsChartRenderer, type AnalyticsChartType } from './components/render-analytics';
 import { setupCloudSection } from './components/render-cloud';
-import { autoResizeAiPrompt, setupAiSettingsSection } from './components/render-ai-settings';
+import { syncAiProviderFields, autoResizeAiPrompt, setupAiSettingsSection } from './components/render-ai-settings';
 import { SystemToolsController } from './components/render-system-tools';
 import { showOptionsToast } from './components/toast';
 import { STORAGE_KEYS } from '../shared/constants';
 import { type MonitoringFilter, renderMonitoring } from './components/render-monitoring';
+import { renderAiReports } from './components/render-ai-reports';
 
 class OptionsApp {
     private settingsService = new SettingsService();
@@ -54,6 +55,7 @@ class OptionsApp {
         await this.loadSettings();
         this.setupTabs();
         await this.renderMonitoringTab();
+        await this.renderAiReportsTab();
         this.checkHash();
         this.addEventListeners();
         setupAiSettingsSection(this.settingsService);
@@ -90,6 +92,10 @@ class OptionsApp {
     private switchTab(tabName: string): void {
         const targetPanel = document.getElementById(`tab-${tabName}`);
         if (!targetPanel) return;
+
+        if (tabName === 'reports') {
+            void this.renderAiReportsTab();
+        }
 
         document.querySelectorAll('.options-tab').forEach((t) => {
             const isTarget = (t as HTMLElement).dataset.tab === tabName;
@@ -145,7 +151,10 @@ class OptionsApp {
         if (diagCheckbox) diagCheckbox.checked = settings.diagnosticsEnabled;
 
         const aiProviderSelect = document.getElementById('aiProviderSelect') as HTMLSelectElement;
-        if (aiProviderSelect) aiProviderSelect.value = settings.aiProvider || 'gigachat';
+        if (aiProviderSelect) {
+            aiProviderSelect.value = settings.aiProvider || 'gigachat';
+            syncAiProviderFields(aiProviderSelect.value as AiProviderType);
+        }
 
         const aiApiKeyInput = document.getElementById('aiApiKeyInput') as HTMLInputElement;
         if (aiApiKeyInput) aiApiKeyInput.value = settings.aiApiKey || '';
@@ -389,6 +398,13 @@ class OptionsApp {
                 : `после ${new Date(nextMs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
 
         hintEl.textContent = `Последняя: ${lastStr} · следующая ${nextStr}`;
+    }
+
+    private async renderAiReportsTab(): Promise<void> {
+        const container = document.getElementById('aiReportsContainer');
+        if (container) {
+            await renderAiReports(container);
+        }
     }
 }
 
