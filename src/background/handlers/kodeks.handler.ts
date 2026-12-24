@@ -152,36 +152,68 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
     }
 
     const seldonCard = cards.find((c) => c.searchInstance === 'seldon') || cards[0];
-    const kodeksCard = cards.find((c) => c.searchInstance === 'kodeks');
+    const kodeksCards = cards.filter((c) => c.searchInstance === 'kodeks');
     const normacsCards = cards.filter((c) => c.searchInstance === 'normacs');
 
+    // Приоритет: карточка с нашим дилером -> карточка с любым дилером/датой/красным статусом -> первая карточка Кодекса
+    const kodeksCard =
+        kodeksCards.find((c) => {
+            const p =
+                c.status?.description?.partnerName ||
+                (c.offices || []).find((o) => o.partnerName)?.partnerName ||
+                '';
+            return p.toLowerCase().includes(KODEKS_CONFIG.ourCompanyKeyword);
+        }) ||
+        kodeksCards.find(
+            (c) =>
+                Boolean(c.status?.description?.partnerName) ||
+                Boolean(c.status?.description?.till) ||
+                c.status?.description?.color === 'red' ||
+                c.status?.instances?.status === 'Действующий' ||
+                (c.offices || []).some((o) => Boolean(o.partnerName || o.assignmentDateTo))
+        ) ||
+        kodeksCards[0];
+
     const companyName =
-        kodeksCard?.shortName ||
         seldonCard?.shortName ||
-        kodeksCard?.fullName ||
+        kodeksCard?.shortName ||
         seldonCard?.fullName ||
+        kodeksCard?.fullName ||
         normacsCards[0]?.fullName ||
         null;
 
     const descSeldon = seldonCard?.status?.description;
     const descKodeks = kodeksCard?.status?.description;
 
-    const officeWithPartner = (kodeksCard?.offices || []).find((o) => o.partnerName);
+    const officeWithPartner = [kodeksCard, ...kodeksCards]
+        .filter((c): c is KodeksFullInfoDto => Boolean(c))
+        .flatMap((c) => c.offices || [])
+        .find((o) => Boolean(o.partnerName || o.assignmentDateTo));
+
     const partnerName =
-        (descKodeks?.partnerName || descSeldon?.partnerName || officeWithPartner?.partnerName || '')
-            .trim() || null;
+        (
+            descKodeks?.partnerName ||
+            descSeldon?.partnerName ||
+            officeWithPartner?.partnerName ||
+            ''
+        ).trim() || null;
 
     const till =
-        (descKodeks?.till || descSeldon?.till || officeWithPartner?.assignmentDateTo || '')
-            .trim() || null;
+        (
+            descKodeks?.till ||
+            descSeldon?.till ||
+            officeWithPartner?.assignmentDateTo ||
+            ''
+        ).trim() || null;
 
-    // Проверяем признаки стоп-листа (в карточках ТЭ или NormaCS)
-    const isStopList = [seldonCard, kodeksCard, ...normacsCards].some(
+    // Проверяем признаки стоп-листа (по всем карточкам ТЭ и NormaCS)
+    const isStopList = [seldonCard, ...kodeksCards, ...normacsCards].some(
         (c) =>
             c?.status?.description?.data?.toLowerCase().includes('стоп-лист') ||
             c?.status?.instances?.status?.toLowerCase().includes('стоп-лист') ||
             (c?.offices || []).some((o) => o.status?.toLowerCase().includes('стоп-лист'))
     );
+
     // Проверяем закрепление или действующий статус по NormaCS
     const activeNormacsCard = normacsCards.find(
         (c) =>
@@ -232,6 +264,7 @@ export async function handleKodeksCheckInn(inn: string): Promise<KodeksCheckResp
     } else if (descSeldon?.color === 'green') {
         state = 'free';
     }
+
 
     const result: KodeksCheckResult = {
         inn: cleanInn,
